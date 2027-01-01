@@ -42,6 +42,17 @@
     set sidebar(v) { localStorage.setItem('lb-sidebar', v ? '1' : '0'); }
   };
 
+  let mobileOpen = false;
+  function sidebarCollapsed() {
+    if (window.innerWidth <= 860) return !mobileOpen;
+    return settings.sidebar;
+  }
+  function toggleSidebar() {
+    if (window.innerWidth <= 860) mobileOpen = !mobileOpen;
+    else settings.sidebar = !settings.sidebar;
+    renderSidebar();
+  }
+
   function applyTheme() {
     document.documentElement.setAttribute('data-theme', settings.theme);
     const b = $('#theme-btn'); if (b) b.textContent = settings.theme === 'dark' ? '🌙' : '☀️';
@@ -206,7 +217,7 @@
     $$('.side-btn[data-route]').forEach(function (b) {
       b.classList.toggle('active', S.route === b.dataset.route);
     });
-    $('#sidebar').classList.toggle('collapsed', settings.sidebar);
+    $('#sidebar').classList.toggle('collapsed', sidebarCollapsed());
   }
 
   /* ---------- page head ---------- */
@@ -345,7 +356,7 @@
     $: $, $$: $$, esc: esc, norm: norm, hostOf: hostOf, normalizeUrl: normalizeUrl, faviconUrl: faviconUrl,
     settings: settings, applyTheme: applyTheme, toast: toast,
     openMenu: openMenu, closeMenu: closeMenu, modal: modal, closeModal: closeModal,
-    render: render, renderContent: renderContent, renderSidebar: renderSidebar, renderPageHead: renderPageHead,
+    toggleSidebar: toggleSidebar, render: render, renderContent: renderContent, renderSidebar: renderSidebar, renderPageHead: renderPageHead,
     matchLink: matchLink, viewName: viewName, cardHtml: cardHtml
   };
 })();

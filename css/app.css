@@ -39,6 +39,7 @@ body{
   font-family:"Cairo",system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;
   font-size:calc(15px * var(--font-scale));
   background:var(--bg);
+  overflow-x:hidden;
   color:var(--text);
   -webkit-font-smoothing:antialiased;
 }

@@ -115,6 +115,7 @@
       DB.S.search = '';
       $('#search').value = '';
       U.render();
+      if (window.innerWidth <= 860) U.toggleSidebar();
     };
     $('#pages-nav').oncontextmenu = function (e) {
       const item = e.target.closest('[data-page]');
@@ -122,10 +123,7 @@
       e.preventDefault();
       Features.pageMenu(e.clientX, e.clientY, DB.byId('pages', item.dataset.page));
     };
-    $('#side-collapse').onclick = function () {
-      U.settings.sidebar = !U.settings.sidebar;
-      U.renderSidebar();
-    };
+    $('#side-collapse').onclick = function () { U.toggleSidebar(); };
     $$('.side-btn[data-route]').forEach(function (b) {
       b.onclick = function () {
         DB.S.route = b.dataset.route;
@@ -183,10 +181,7 @@
     $('#bg-btn').onclick = function () { backgroundDialog(); };
     $('#share-btn').onclick = function () { Features.shareDialog(); };
     $('#link-add').onclick = function () { Features.linkDialog(); };
-    $('#menu-toggle').onclick = function () {
-      const sb = $('#sidebar');
-      sb.classList.toggle('collapsed');
-    };
+    $('#menu-toggle').onclick = function () { U.toggleSidebar(); };
 
     /* keyboard */
     document.addEventListener('keydown', function (e) {
