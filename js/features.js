@@ -74,7 +74,7 @@
     U.openMenu(x, y, [
       { icon: '＋', label: 'رابط جديد', action: function () { linkDialog(); } },
       { icon: '📁', label: 'مجموعة جديدة', action: function () { groupDialog(); } },
-      { icon: '🧩', label: 'ودجة جديدة', action: function () { widgetDialog(); } },
+      { icon: '🧩', label: 'ودجة جديدة', action: function () { Widgets.widgetDialog(); } },
       { sep: true },
       { icon: '🔍', label: 'افحص كل الروابط', action: function () { Widgets.checkAll(); } },
       { icon: '👯', label: 'كشف الروابط المكررة', action: function () { showDuplicates(); } }

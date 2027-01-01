@@ -218,7 +218,7 @@
       '<button class="btn" id="head-widget">＋ ودجة</button>';
     $('#head-add').onclick = function () { Features.linkDialog(); };
     $('#head-group').onclick = function () { Features.groupDialog(); };
-    $('#head-widget').onclick = function () { Features.widgetDialog(); };
+    $('#head-widget').onclick = function () { Widgets.widgetDialog(); };
     $$('.view-btn').forEach(function (b) { b.classList.toggle('active', b.dataset.view === (p.view_mode || 'grid')); });
   }
   function viewName(v) {
@@ -329,7 +329,7 @@
     applyPageStyles();
     renderSidebar();
     renderPageHead();
-    Features.renderWidgets();
+    Widgets.renderWidgets();
     renderContent();
     const hint = $('#search-hint');
     if (hint) hint.textContent = S.search ? '' : 'Ctrl+K';
