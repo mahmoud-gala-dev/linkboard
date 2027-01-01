@@ -1,5 +1,5 @@
-/* Linkboard service worker — app shell cache */
-const CACHE = 'lb-v1';
+/* Linkboard service worker — network-first with offline fallback */
+const CACHE = 'lb-v2';
 const ASSETS = ['./', './index.html', './css/app.css', './js/config.js', './js/db.js', './js/ui.js', './js/widgets.js', './js/features.js', './js/main.js', './assets/icon.svg', './manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {
@@ -16,10 +16,10 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
   e.respondWith(
-    caches.match(req).then((hit) => hit || fetch(req).then((resp) => {
+    fetch(req).then((resp) => {
       const copy = resp.clone();
       caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
       return resp;
-    }).catch(() => caches.match('./index.html')))
+    }).catch(() => caches.match(req).then((hit) => hit || caches.match('./index.html')))
   );
 });
