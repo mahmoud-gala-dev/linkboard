@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Linkboard — حفظ سريع",
+  "version": "1.0.0",
+  "description": "احفظ التاب الحالي في لوحة Linkboard بضغطة واحدة، وافتح لوحتك كصفحة تبويب جديدة.",
+  "permissions": ["activeTab", "tabs", "contextMenus", "storage"],
+  "action": { "default_popup": "popup.html", "default_title": "حفظ في Linkboard" },
+  "background": { "service_worker": "background.js" },
+  "chrome_url_overrides": { "newtab": "newtab.html" },
+  "icons": { "16": "icon-128.png", "48": "icon-128.png", "128": "icon-128.png" }
+}

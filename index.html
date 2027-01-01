@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Linkboard — لوحة روابطك</title>
+<meta name="description" content="لوحة روابط سحابية عربية: مساحات وصفحات ومجموعات، مزامنة على كل الأجهزة، مشاركة، ودجات، وبحث ذكي.">
+<meta name="theme-color" content="#0b1220">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<script>
+  window.__errors = [];
+  window.addEventListener('error', function (e) { window.__errors.push(String(e.message || e.error)); });
+  window.addEventListener('unhandledrejection', function (e) { window.__errors.push('promise: ' + String(e.reason && e.reason.message || e.reason)); });
+</script>
+</head>
+<body>
+<div id="boot" class="boot">
+  <div class="boot-logo">Linkboard</div>
+  <div class="boot-spin"></div>
+</div>
+
+<!-- ============ auth ============ -->
+<section id="auth" class="auth hidden">
+  <div class="auth-card">
+    <div class="auth-brand"><img src="assets/icon.svg" alt="" width="44" height="44"><div><h1>Linkboard</h1><p>كل روابطك في لوحة واحدة، على كل أجهزتك.</p></div></div>
+    <div class="auth-tabs">
+      <button class="auth-tab active" data-authtab="in">دخول</button>
+      <button class="auth-tab" data-authtab="up">حساب جديد</button>
+    </div>
+    <form id="auth-form" class="auth-form" autocomplete="on">
+      <label class="field"><span>الإيميل</span><input id="auth-email" type="email" required autocomplete="username" placeholder="you@example.com" dir="ltr"></label>
+      <label class="field"><span>كلمة السر</span><input id="auth-pass" type="password" required autocomplete="current-password" placeholder="••••••••" dir="ltr"></label>
+      <button class="btn primary wide" id="auth-submit" type="submit">دخول</button>
+      <p class="auth-msg" id="auth-msg"></p>
+    </form>
+    <div class="auth-sep"><span>أو</span></div>
+    <button class="btn wide" id="auth-google" disabled title="لسه محتاج تفعيل مزود Google في Supabase">الدخول بحساب Google (غير مفعّل)</button>
+    <p class="auth-note">بياناتك محفوظة في حسابك على Supabase، ومحمية بسياسات صفوف (RLS) — كل مستخدم يشوف بياناته فقط.</p>
+  </div>
+</section>
+
+<!-- ============ share view ============ -->
+<section id="share" class="share hidden">
+  <header class="share-head">
+    <div class="share-title"><span id="share-icon">📄</span><h1 id="share-name">صفحة مشتركة</h1></div>
+    <div class="share-actions">
+      <button class="btn" id="share-copy-page" hidden>انسخ الصفحة لمساحتي</button>
+      <a class="btn ghost" href="./" id="share-home">افتح Linkboard</a>
+    </div>
+  </header>
+  <div id="share-body" class="share-body"></div>
+</section>
+
+<!-- ============ app ============ -->
+<div id="shell" class="shell hidden">
+  <aside id="sidebar" class="sidebar">
+    <div class="side-top">
+      <div class="brand"><img src="assets/icon.svg" alt="" width="26" height="26"><span>Linkboard</span></div>
+      <button class="icon-btn" id="side-collapse" title="تصغير القائمة">«</button>
+    </div>
+    <div class="ws-switch">
+      <select id="ws-select" title="مساحة العمل"></select>
+      <button class="icon-btn" id="ws-add" title="مساحة جديدة">＋</button>
+    </div>
+    <nav class="pages" id="pages-nav"></nav>
+    <div class="side-mid">
+      <button class="side-btn" id="page-add">＋ صفحة جديدة</button>
+    </div>
+    <div class="side-bottom">
+      <button class="side-btn" data-route="stats">📊 إحصاءات الكليكات</button>
+      <button class="side-btn" data-route="trash">🗑️ سلة المحذوفات <span id="trash-count" class="pill hidden">0</span></button>
+      <button class="side-btn" id="data-btn">⬇️ تصدير / استيراد</button>
+      <button class="side-btn" id="user-btn"><span id="user-email" dir="ltr"></span></button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <button class="icon-btn only-mobile" id="menu-toggle" title="القائمة">☰</button>
+      <div class="search-wrap">
+        <input id="search" type="search" placeholder="ابحث في كل الروابط… (Ctrl+K)" autocomplete="off">
+        <span class="search-hint" id="search-hint"></span>
+      </div>
+      <div class="views" role="tablist">
+        <button class="icon-btn view-btn active" data-view="grid" title="شبكة">▦</button>
+        <button class="icon-btn view-btn" data-view="list" title="قائمة">☰</button>
+        <button class="icon-btn view-btn" data-view="table" title="جدول">▤</button>
+        <button class="icon-btn view-btn" data-view="icons" title="أيقونات كبيرة">◉</button>
+      </div>
+      <div class="sizers">
+        <label title="حجم البطاقات">🔍<input id="card-scale" type="range" min="0.75" max="1.6" step="0.05" value="1"></label>
+        <label title="حجم الخط">A<input id="font-scale" type="range" min="0.85" max="1.5" step="0.05" value="1"></label>
+      </div>
+      <button class="icon-btn" id="theme-btn" title="الوضع الليلي/النهاري">🌙</button>
+      <button class="icon-btn" id="bg-btn" title="الخلفية">🎨</button>
+      <button class="icon-btn" id="share-btn" title="مشاركة الصفحة">🔗</button>
+      <button class="icon-btn" id="link-add" title="رابط جديد (N)">＋</button>
+    </header>
+
+    <div class="page-head" id="page-head"></div>
+    <div id="widgets" class="widgets"></div>
+    <div id="content" class="content"></div>
+  </main>
+</div>
+
+<div id="menu" class="ctx hidden" role="menu"></div>
+<div id="modal" class="modal hidden"><div class="modal-card" id="modal-card"></div></div>
+<div id="toast" class="toast hidden"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js"></script>
+<script src="js/config.js"></script>
+<script src="js/db.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/widgets.js"></script>
+<script src="js/features.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>حفظ في Linkboard</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="boot"><div class="boot-logo">Linkboard</div><div class="boot-spin"></div><p id="msg" class="small" style="color:var(--muted)">بيجهّز الرابط…</p></div>
+<script>
+  (function () {
+    var q = new URLSearchParams(location.search);
+    var url = q.get('url') || '';
+    var text = q.get('text') || '';
+    var title = q.get('title') || '';
+    if (!url && text) {
+      var m = text.match(/https?:\/\/[^\s]+/);
+      if (m) { url = m[0]; title = text.replace(m[0], '').trim() || title; }
+    }
+    if (!url) { location.replace('./'); return; }
+    location.replace('./?url=' + encodeURIComponent(url) + '&title=' + encodeURIComponent(title));
+  })();
+</script>
+</body>
+</html>
