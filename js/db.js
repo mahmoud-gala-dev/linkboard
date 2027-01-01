@@ -133,8 +133,15 @@
   function currentPage() { return byId('pages', S.pageId); }
 
   /* ---------- generic crud ---------- */
+  let demoSeq = 0;
+  function demoId(prefix) { demoSeq++; return 'demo-' + prefix + '-' + demoSeq; }
+
   async function insert(table, row) {
     if (!row.user_id && table !== 'group_links' && table !== 'link_tags') row.user_id = S.user.id;
+    if (S.demo) {
+      const local = Object.assign({}, row, { id: demoId(table), created_at: now() });
+      push(table, local); notify(table); return local;
+    }
     const r = await sb.from(table).insert(row).select().single();
     if (r.error) throw r.error;
     push(table, r.data);
@@ -142,6 +149,10 @@
     return r.data;
   }
   async function update(table, id, changes) {
+    if (S.demo) {
+      const local = Object.assign({}, byId(table, id) || {}, changes, { id: id });
+      push(table, local); notify(table); return local;
+    }
     const r = await sb.from(table).update(changes).eq('id', id).select().single();
     if (r.error) throw r.error;
     push(table, r.data);
@@ -149,8 +160,10 @@
     return r.data;
   }
   async function remove(table, id) {
-    const r = await sb.from(table).delete().eq('id', id);
-    if (r.error) throw r.error;
+    if (!S.demo) {
+      const r = await sb.from(table).delete().eq('id', id);
+      if (r.error) throw r.error;
+    }
     drop(table, id);
     if (table === 'links') {
       S.groupLinks = S.groupLinks.filter(function (x) { return x.link_id !== id; });
@@ -201,6 +214,11 @@
     const tag = await ensureTag(tagName);
     if (!tag) return null;
     if (S.linkTags.some(function (x) { return x.link_id === linkId && x.tag_id === tag.id; })) return tag;
+    if (S.demo) {
+      S.linkTags.push({ link_id: linkId, tag_id: tag.id });
+      notify('link_tags');
+      return tag;
+    }
     const r = await sb.from('link_tags').insert({ link_id: linkId, tag_id: tag.id });
     if (r.error) throw r.error;
     S.linkTags.push({ link_id: linkId, tag_id: tag.id });
@@ -208,14 +226,16 @@
     return tag;
   }
   async function removeLinkTag(linkId, tagId) {
-    const r = await sb.from('link_tags').delete().eq('link_id', linkId).eq('tag_id', tagId);
-    if (r.error) throw r.error;
+    if (!S.demo) {
+      const r = await sb.from('link_tags').delete().eq('link_id', linkId).eq('tag_id', tagId);
+      if (r.error) throw r.error;
+    }
     S.linkTags = S.linkTags.filter(function (x) { return !(x.link_id === linkId && x.tag_id === tagId); });
     notify('link_tags');
   }
 
   async function recordClick(linkId) {
-    try { await sb.rpc('record_click', { p_link_id: linkId }); } catch (e) { /* ignore */ }
+    if (!S.demo) { try { await sb.rpc('record_click', { p_link_id: linkId }); } catch (e) { /* ignore */ } }
     const l = byId('links', linkId);
     if (l) { l.click_count = (l.click_count || 0) + 1; l.last_clicked_at = now(); }
   }
@@ -271,8 +291,21 @@
   }
   function stopRealtime() { if (channel) { sb.removeChannel(channel); channel = null; } }
 
+  /* ---------- demo mode: full app, no backend ---------- */
+  function initDemo(seed) {
+    S.user = { id: 'demo-user', email: 'demo@linkboard.app' };
+    TABLES.forEach(function (t) { S[t] = []; });
+    seed(S);
+    TABLES.forEach(sortTable);
+    S.wsId = S.workspaces[0] ? S.workspaces[0].id : null;
+    S.pageId = S.pages[0] ? S.pages[0].id : null;
+    S.demo = true;
+    S.ready = true;
+    return S.user;
+  }
+
   window.DB = {
-    sb: sb, S: S, onChange: onChange, notify: notify,
+    sb: sb, S: S, onChange: onChange, notify: notify, initDemo: initDemo,
     init: init, signIn: signIn, signUp: signUp, signOut: signOut, load: load,
     pagesOf: pagesOf, groupsOf: groupsOf, linksOf: linksOf, deletedLinks: deletedLinks,
     groupLinkIds: groupLinkIds, tagsOfLink: tagsOfLink, currentPage: currentPage, byId: byId,

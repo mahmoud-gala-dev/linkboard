@@ -1,6 +1,7 @@
 /* Linkboard — widgets + link checker */
 (function () {
   const U = window.UI, esc = U.esc, $ = U.$;
+  const I = function (n, cls) { return window.ICON(n, cls); };
 
   const PROXIES = [
     function (u) { return 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u); },
@@ -31,7 +32,7 @@
     const status = await checkUrl(link.url);
     await DB.setCheck(link.id, status);
     U.render();
-    U.toast(status === 'ok' ? 'الرابط شغال ✅' : status === 'broken' ? 'الرابط مكسور ❌' : 'مش قادر أتأكد ⚠️');
+    U.toast(status === 'ok' ? 'الرابط شغال' : status === 'broken' ? 'الرابط مكسور' : 'مش قادر أتأكد');
   }
 
   async function checkAll() {
@@ -57,6 +58,14 @@
     return DB.S.widgets.filter(function (w) { return w.page_id === DB.S.pageId; });
   }
 
+  const META = {
+    clock: { icon: 'clock', title: 'الساعة' },
+    weather: { icon: 'cloud', title: 'الطقس' },
+    notes: { icon: 'note', title: 'ملاحظات' },
+    tasks: { icon: 'check-circle', title: 'مهام' },
+    rss: { icon: 'rss', title: 'آخر الأخبار' }
+  };
+
   function renderWidgets() {
     const box = $('#widgets');
     if (!box) return;
@@ -69,8 +78,9 @@
       node.oncontextmenu = function (e) {
         e.preventDefault();
         U.openMenu(e.clientX, e.clientY, [
-          { icon: '✏️', label: 'تعديل الودجة', action: function () { widgetDialog(w); } },
-          { icon: '🗑️', label: 'حذف الودجة', danger: true, action: async function () { await DB.remove('widgets', w.id); U.render(); } }
+          { iconName: 'edit', label: 'تعديل الودجة', action: function () { widgetDialog(w); } },
+          { sep: true },
+          { iconName: 'trash', label: 'حذف الودجة', danger: true, action: async function () { await DB.remove('widgets', w.id); U.render(); } }
         ]);
       };
       wire(w, node);
@@ -78,29 +88,30 @@
   }
 
   function head(w, title) {
-    return '<h4><span>' + esc(title) + '</span><span style="cursor:pointer" data-edit="' + w.id + '">⋯</span></h4>';
+    const m = META[w.type] || { icon: 'sparkles' };
+    return '<h4>' + I(m.icon) + '<span>' + esc(title || m.title) + '</span><span class="w-edit" data-edit="' + w.id + '" title="تعديل">' + I('more', 'sm') + '</span></h4>';
   }
 
   function widgetInner(w) {
     const c = w.config || {};
     if (w.type === 'clock') {
-      return head(w, '🕒 الساعة') + '<div class="big" data-clock>--:--</div><div class="small" data-date></div>';
+      return head(w) + '<div class="big" data-clock>--:--</div><div class="small" data-date></div>';
     }
     if (w.type === 'weather') {
-      return head(w, '🌤️ الطقس') + '<div data-weather><div class="w-empty">بيحمّل…</div></div>';
+      return head(w) + '<div data-weather><div class="w-empty">' + I('clock', 'sm') + 'بيحمّل…</div></div>';
     }
     if (w.type === 'notes') {
-      return head(w, '📝 ملاحظات') + '<textarea data-notes placeholder="اكتب أي حاجة…">' + esc(c.text || '') + '</textarea>';
+      return head(w) + '<textarea data-notes placeholder="اكتب أي حاجة…">' + esc(c.text || '') + '</textarea>';
     }
     if (w.type === 'tasks') {
       const items = c.items || [];
-      return head(w, '✅ مهام') + '<ul data-tasks>' + items.map(function (it, i) {
+      return head(w) + '<ul data-tasks>' + (items.length ? items.map(function (it, i) {
         return '<li class="' + (it.done ? 'done' : '') + '" data-i="' + i + '"><input type="checkbox"' + (it.done ? ' checked' : '') + '><span>' + esc(it.text) + '</span></li>';
-      }).join('') + '</ul>' +
-        '<div style="display:flex;gap:6px"><input data-newtask placeholder="مهمة جديدة" style="flex:1;background:transparent;border:1px solid var(--border);border-radius:8px;padding:5px 8px"><button class="btn" data-addtask>＋</button></div>';
+      }).join('') : '<li class="w-empty">مفيش مهام — أضف واحدة تحت</li>') + '</ul>' +
+        '<div class="w-addtask"><input data-newtask placeholder="مهمة جديدة"><button class="btn sm" data-addtask>' + I('plus', 'sm') + '</button></div>';
     }
     if (w.type === 'rss') {
-      return head(w, '📰 ' + (c.title || 'RSS')) + '<div data-rss><div class="w-empty">بيحمّل…</div></div>';
+      return head(w, c.title || 'آخر الأخبار') + '<div data-rss><div class="w-empty">بيحمّل…</div></div>';
     }
     return head(w, 'ودجة');
   }
@@ -179,11 +190,11 @@
       localStorage.setItem(key, JSON.stringify({ at: Date.now(), data: j.current }));
       paintWeather(box, j.current, city);
     } catch (e) {
-      box.innerHTML = '<div class="w-empty">مش قادر أجيب الطقس</div>';
+      box.innerHTML = '<div class="w-empty">' + I('alert', 'sm') + 'مش قادر أجيب الطقس</div>';
     }
   }
 
-  const WMO = { 0: 'صافي ☀️', 1: 'صافي غالبًا 🌤️', 2: 'غيوم خفيفة ⛅', 3: 'غائم ☁️', 45: 'شبورة 🌫️', 48: 'شبورة متجمدة 🌫️', 51: 'رذاذ خفيف 🌦️', 53: 'رذاذ 🌦️', 55: 'رذاذ كثيف 🌧️', 61: 'مطر خفيف 🌧️', 63: 'مطر 🌧️', 65: 'مطر غزير 🌧️', 71: 'ثلج خفيف 🌨️', 73: 'ثلج 🌨️', 75: 'ثلج كثيف 🌨️', 80: 'زخات مطر 🌦️', 81: 'زخات 🌧️', 82: 'زخات قوية ⛈️', 95: 'عاصفة رعدية ⛈️', 96: 'عاصفة برَد ⛈️', 99: 'عاصفة قوية ⛈️' };
+  const WMO = { 0: 'صافي', 1: 'صافي غالبًا', 2: 'غيوم خفيفة', 3: 'غائم', 45: 'شبورة', 48: 'شبورة متجمدة', 51: 'رذاذ خفيف', 53: 'رذاذ', 55: 'رذاذ كثيف', 61: 'مطر خفيف', 63: 'مطر', 65: 'مطر غزير', 71: 'ثلج خفيف', 73: 'ثلج', 75: 'ثلج كثيف', 80: 'زخات مطر', 81: 'زخات', 82: 'زخات قوية', 95: 'عاصفة رعدية', 96: 'عاصفة برد', 99: 'عاصفة قوية' };
 
   function paintWeather(box, cur, city) {
     if (!cur) { box.innerHTML = '<div class="w-empty">مفيش بيانات</div>'; return; }
@@ -217,7 +228,7 @@
       localStorage.setItem(cacheKey, JSON.stringify({ at: Date.now(), items: items }));
       paintRss(box, items);
     } catch (e) {
-      box.innerHTML = '<div class="w-empty">مش قادر أقرأ الفيد</div>';
+      box.innerHTML = '<div class="w-empty">' + I('alert', 'sm') + 'مش قادر أقرأ الفيد</div>';
     }
   }
 
@@ -232,8 +243,9 @@
   function widgetDialog(w) {
     const isEdit = !!w;
     const cur = w || { type: 'clock', config: {} };
-    const types = [['clock', '🕒 ساعة'], ['weather', '🌤️ طقس'], ['notes', '📝 ملاحظات'], ['tasks', '✅ مهام'], ['rss', '📰 RSS']];
+    const types = [['clock', 'ساعة'], ['weather', 'طقس'], ['notes', 'ملاحظات'], ['tasks', 'مهام'], ['rss', 'RSS']];
     U.modal({
+      icon: 'sparkles',
       title: isEdit ? 'تعديل الودجة' : 'ودجة جديدة',
       body: '<div class="form-grid">' +
         '<label class="field"><span>النوع</span><select id="w-type">' + types.map(function (t) {
@@ -250,7 +262,7 @@
         }
         if (type === 'rss') {
           config.url = ($('#w-url', card) || {}).value || '';
-          config.title = ($('#w-title', card) || {}).value || 'RSS';
+          config.title = ($('#w-title', card) || {}).value || 'آخر الأخبار';
           config.count = 6;
         }
         if (type === 'notes') config.text = (cur.config && cur.config.text) || '';
@@ -266,11 +278,11 @@
           const c = (cur.config || {});
           if (type === 'weather') {
             extra.innerHTML = '<div class="row2"><label class="field"><span>المدينة</span><input id="w-city" value="' + esc(c.city || 'طنطا') + '"></label>' +
-              '<label class="field"><span>إحداثيات (lat)</span><input id="w-lat" dir="ltr" value="' + esc(c.lat || 30.7885) + '"></label></div>' +
-              '<label class="field"><span>إحداثيات (lon)</span><input id="w-lon" dir="ltr" value="' + esc(c.lon || 31.0019) + '"></label>';
+              '<label class="field"><span>خط العرض</span><input id="w-lat" dir="ltr" value="' + esc(c.lat || 30.7885) + '"></label></div>' +
+              '<label class="field"><span>خط الطول</span><input id="w-lon" dir="ltr" value="' + esc(c.lon || 31.0019) + '"></label>';
           } else if (type === 'rss') {
             extra.innerHTML = '<label class="field"><span>رابط الفيد</span><input id="w-url" dir="ltr" placeholder="https://example.com/rss" value="' + esc(c.url || '') + '"></label>' +
-              '<label class="field"><span>اسم الودجة</span><input id="w-title" value="' + esc(c.title || 'RSS') + '"></label>';
+              '<label class="field"><span>اسم الودجة</span><input id="w-title" value="' + esc(c.title || 'آخر الأخبار') + '"></label>';
           } else extra.innerHTML = '';
         };
         $('#w-type', card).onchange = paint;

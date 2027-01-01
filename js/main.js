@@ -1,12 +1,15 @@
 /* Linkboard — bootstrap, auth, routing, chrome events */
 (function () {
   const U = window.UI, $ = U.$, $$ = U.$$;
+  const I = function (n, cls) { return window.ICON(n, cls); };
 
   let renderTimer = null;
   function scheduleRender() {
     clearTimeout(renderTimer);
     renderTimer = setTimeout(function () { U.render(); }, 60);
   }
+
+  const isDemo = /(?:^|[?&])demo=1(?:&|$)/.test(location.search);
 
   /* ---------------- boot ---------------- */
   document.addEventListener('DOMContentLoaded', boot);
@@ -17,7 +20,12 @@
     const hash = location.hash || '';
     if (/^#\/s\//.test(hash)) {
       $('#boot').classList.add('hidden');
-      return renderShare(hash.replace('#/s/', '').split('?')[0]);
+      return renderShare(hash.replace('#\/s\//', '').split('?')[0]);
+    }
+    if (isDemo && window.DEMO_SEED) {
+      DB.initDemo(window.DEMO_SEED);
+      $('#boot').classList.add('hidden');
+      return startApp();
     }
     try {
       const user = await DB.init();
@@ -38,15 +46,15 @@
   function startApp() {
     $('#auth').classList.add('hidden');
     $('#shell').classList.remove('hidden');
-    DB.startRealtime();
+    if (!isDemo) DB.startRealtime();
     DB.onChange(scheduleRender);
     U.render();
-    if (navigator.serviceWorker && location.protocol === 'https:') {
+    if (!isDemo && navigator.serviceWorker && location.protocol === 'https:') {
       navigator.serviceWorker.register('sw.js').catch(function () {});
     }
-    handleShareTarget();
+    if (!isDemo) handleShareTarget();
     window.addEventListener('hashchange', function () {
-      if (/^#\/s\//.test(location.hash)) renderShare(location.hash.replace('#/s/', '').split('?')[0]);
+      if (/^#\/s\//.test(location.hash)) renderShare(location.hash.replace('#\/s\//', '').split('?')[0]);
     });
   }
 
@@ -55,7 +63,7 @@
   function authMsg(msg, ok) {
     const el = $('#auth-msg');
     el.textContent = msg || '';
-    el.style.color = ok ? '#22c55e' : '#ef4444';
+    el.style.color = ok ? 'var(--success)' : 'var(--danger)';
   }
 
   function wireAuth() {
@@ -98,14 +106,25 @@
     wireAuth();
 
     /* sidebar */
-    $('#ws-select').onchange = function (e) {
-      DB.S.wsId = e.target.value;
-      const pages = DB.pagesOf(DB.S.wsId);
-      DB.S.pageId = pages[0] ? pages[0].id : null;
-      DB.S.route = 'page';
-      U.render();
+    $('#ws-card').onclick = function (e) {
+      const S = DB.S;
+      const items = S.workspaces.map(function (w) {
+        return {
+          icon: w.icon, label: w.name + (w.id === S.wsId ? '  ✓' : ''), action: function () {
+            S.wsId = w.id;
+            const pages = DB.pagesOf(S.wsId);
+            S.pageId = pages[0] ? pages[0].id : null;
+            S.route = 'page';
+            U.render();
+          }
+        };
+      });
+      items.push({ sep: true });
+      items.push({ iconName: 'plus', label: 'مساحة عمل جديدة', action: function () { Features.workspaceDialog(); } });
+      if (S.wsId) items.push({ iconName: 'edit', label: 'تعديل المساحة الحالية', action: function () { Features.workspaceDialog(DB.byId('workspaces', S.wsId)); } });
+      const r = e.currentTarget.getBoundingClientRect();
+      U.openMenu(r.left, r.bottom + 6, items);
     };
-    $('#ws-add').onclick = function () { Features.workspaceDialog(); };
     $('#page-add').onclick = function () { Features.pageDialog(); };
     $('#pages-nav').onclick = function (e) {
       const item = e.target.closest('[data-page]');
@@ -113,9 +132,10 @@
       DB.S.pageId = item.dataset.page;
       DB.S.route = 'page';
       DB.S.search = '';
+      DB.S.tag = null;
       $('#search').value = '';
       U.render();
-      if (window.innerWidth <= 860) U.toggleSidebar();
+      U.closeDrawer();
     };
     $('#pages-nav').oncontextmenu = function (e) {
       const item = e.target.closest('[data-page]');
@@ -128,21 +148,32 @@
       b.onclick = function () {
         DB.S.route = b.dataset.route;
         DB.S.search = '';
+        DB.S.tag = null;
         $('#search').value = '';
         U.render();
+        U.closeDrawer();
       };
     });
     $('#data-btn').onclick = function () { Features.dataDialog(); };
     $('#user-btn').onclick = function (e) {
-      U.openMenu(e.clientX - 200, e.clientY - 90, [
-        { icon: '📧', label: DB.S.user.email || '', action: function () {} },
-        { icon: '🚪', label: 'تسجيل خروج', danger: true, action: async function () {
+      const S = DB.S;
+      U.openMenu(e.clientX - 190, e.clientY - 110, [
+        { labelOnly: (S.user && S.user.email) || 'حسابي' },
+        { sep: true },
+        { iconName: 'chart', label: 'إحصاءات الكليكات', action: function () { DB.S.route = 'stats'; U.render(); } },
+        { iconName: 'download', label: 'تصدير / استيراد', action: function () { Features.dataDialog(); } },
+        { sep: true },
+        { iconName: 'logout', label: 'تسجيل خروج', danger: true, action: async function () {
           DB.stopRealtime();
           await DB.signOut();
           showAuth();
         } }
       ]);
     };
+
+    /* drawer */
+    const scrim = $('#scrim');
+    if (scrim) scrim.onclick = function () { U.closeDrawer(); };
 
     /* topbar */
     let searchTimer = null;
@@ -151,7 +182,7 @@
       const v = e.target.value;
       searchTimer = setTimeout(function () {
         DB.S.search = v;
-        if (DB.S.route !== 'page') { DB.S.route = 'page'; }
+        if (DB.S.route !== 'page') DB.S.route = 'page';
         U.render();
       }, 120);
     };
@@ -164,10 +195,20 @@
         U.render();
       };
     });
+
+    /* view options popover */
+    const pop = $('#view-pop');
+    $('#view-opts').onclick = function (e) {
+      e.stopPropagation();
+      pop.classList.toggle('hidden');
+    };
+    pop.onclick = function (e) { e.stopPropagation(); };
+    document.addEventListener('click', function () { pop.classList.add('hidden'); });
+
     $('#card-scale').oninput = function (e) {
       const p = DB.currentPage();
       document.documentElement.style.setProperty('--card-scale', e.target.value);
-      if (p) clearTimeout(window.__cs); window.__cs = setTimeout(function () { DB.update('pages', p.id, { card_scale: Number(e.target.value) }); }, 400);
+      if (p) { clearTimeout(window.__cs); window.__cs = setTimeout(function () { DB.update('pages', p.id, { card_scale: Number(e.target.value) }); }, 400); }
     };
     $('#font-scale').oninput = function (e) {
       const p = DB.currentPage();
@@ -183,6 +224,12 @@
     $('#link-add').onclick = function () { Features.linkDialog(); };
     $('#menu-toggle').onclick = function () { U.toggleSidebar(); };
 
+    /* mobile bar */
+    const mbAdd = $('#mb-add'), mbSearch = $('#mb-search'), mbMenu = $('#mb-menu');
+    if (mbAdd) mbAdd.onclick = function () { Features.linkDialog(); };
+    if (mbSearch) mbSearch.onclick = function () { $('#search').focus(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+    if (mbMenu) mbMenu.onclick = function () { U.toggleSidebar(); };
+
     /* keyboard */
     document.addEventListener('keydown', function (e) {
       const typing = /input|textarea|select/i.test((document.activeElement || {}).tagName || '');
@@ -191,7 +238,7 @@
         $('#search').focus();
         return;
       }
-      if (e.key === 'Escape') { U.closeMenu(); U.closeModal(); return; }
+      if (e.key === 'Escape') { U.closeMenu(); U.closeModal(); U.closeDrawer(); pop.classList.add('hidden'); return; }
       if (typing) return;
       if (e.key.toLowerCase() === 'n' && !e.ctrlKey && !e.metaKey && DB.S.ready) {
         e.preventDefault();
@@ -203,12 +250,11 @@
   /* ---------------- background picker ---------------- */
   const BGS = [
     { name: 'افتراضي', css: '' },
-    { name: 'ليل أزرق', css: 'linear-gradient(135deg,#0b1220,#1e293b)' },
-    { name: 'بنفسجي', css: 'linear-gradient(135deg,#1e1b4b,#4c1d95)' },
-    { name: 'غروب', css: 'linear-gradient(135deg,#7c2d12,#be185d)' },
-    { name: 'زمردي', css: 'linear-gradient(135deg,#052e2b,#065f46)' },
-    { name: 'نهار', css: 'linear-gradient(135deg,#e0f2fe,#f8fafc)' },
-    { name: 'وردة', css: 'linear-gradient(135deg,#fdf2f8,#ede9fe)' }
+    { name: 'زيتي هادي', css: 'linear-gradient(150deg,#0f2e2b,#0a1a19)' },
+    { name: 'رمادي دخاني', css: 'linear-gradient(150deg,#1b2126,#0e1215)' },
+    { name: 'بحري', css: 'linear-gradient(150deg,#0b2a3f,#071722)' },
+    { name: 'نهار', css: 'linear-gradient(150deg,#eef4f3,#f7f8f9)' },
+    { name: 'رملي', css: 'linear-gradient(150deg,#f6f1e9,#efe7db)' }
   ];
 
   function backgroundDialog() {
@@ -216,11 +262,12 @@
     if (!p) return;
     const cur = (p.background && p.background.css) || '';
     U.modal({
+      icon: 'image',
       title: 'خلفية الصفحة',
       body: '<div class="swatches">' + BGS.map(function (b, i) {
-        return '<button class="swatch' + (cur === b.css ? ' on' : '') + '" data-i="' + i + '" title="' + b.name + '" style="background:' + (b.css || 'var(--panel-2)') + '"></button>';
+        return '<button class="swatch' + (cur === b.css ? ' on' : '') + '" data-i="' + i + '" title="' + b.name + '" style="background:' + (b.css || 'var(--surface-2)') + '"></button>';
       }).join('') + '</div>' +
-        '<label class="field" style="margin-top:14px"><span>أو CSS مخصص</span><input id="bg-css" dir="ltr" placeholder="linear-gradient(…)" value="' + U.esc(cur) + '"></label>' +
+        '<label class="field" style="margin-top:16px"><span>أو CSS مخصص</span><input id="bg-css" dir="ltr" placeholder="linear-gradient(…)" value="' + U.esc(cur) + '"></label>' +
         '<p class="hint">أمثلة: linear-gradient(135deg,#0b1220,#1e293b) — أو url(https://…jpg) لتغيير الصورة.</p>',
       actions: [{ label: 'حفظ', cls: 'primary', action: async function (card) {
         const css = $('#bg-css', card).value.trim();
@@ -253,14 +300,15 @@
   async function renderShare(token) {
     const box = $('#share-body');
     $('#share').classList.remove('hidden');
-    box.innerHTML = '<div class="empty">بيحمّل…</div>';
+    box.innerHTML = '<div class="empty compact"><p class="hint">بيحمّل…</p></div>';
     try {
       const data = await DB.getSharedPage(token);
       if (!data || data.error) {
-        box.innerHTML = '<div class="empty"><h3>الرابط مش متاح</h3><p>' + (data && data.error === 'expired' ? 'المشاركة انتهت.' : 'الصفحة مش موجودة أو اتلغت المشاركة.') + '</p></div>';
+        box.innerHTML = '<div class="empty"><div class="empty-art">' + U.emptyArt() + '</div><h3>الرابط مش متاح</h3><p>' +
+          (data && data.error === 'expired' ? 'المشاركة انتهت.' : 'الصفحة مش موجودة أو اتلغت المشاركة.') + '</p></div>';
         return;
       }
-      $('#share-icon').textContent = (data.page && data.page.icon) || '📄';
+      $('#share-icon').innerHTML = I('link');
       $('#share-name').textContent = (data.page && data.page.title) || 'صفحة مشتركة';
       const links = (data.links || []).filter(function (l) { return !l.is_deleted; });
       const groups = data.groups || [];
@@ -270,15 +318,17 @@
       const host = function (u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
       const card = function (l) {
         return '<a class="card" href="' + U.esc(l.url) + '" target="_blank" rel="noopener">' +
-          '<div class="fav"><img src="https://www.google.com/s2/favicons?domain=' + encodeURIComponent(host(l.url)) + '&sz=64" alt=""></div>' +
-          '<div class="title">' + U.esc(l.title) + '</div><div class="host">' + U.esc(host(l.url)) + '</div>' +
-          (l.description ? '<div class="desc">' + U.esc(l.description) + '</div>' : '') + '</a>';
+          '<div class="card-top"><div class="fav"><img src="https://www.google.com/s2/favicons?domain=' + encodeURIComponent(host(l.url)) + '&sz=64" alt="" loading="lazy"></div></div>' +
+          '<div class="card-body"><div class="title">' + U.esc(l.title) + '</div>' +
+          (l.description ? '<div class="desc">' + U.esc(l.description) + '</div>' : '') + '</div>' +
+          '<div class="host">' + I('globe', 'sm') + U.esc(host(l.url)) + '</div></a>';
       };
       let html = '';
       groups.forEach(function (g) {
         const items = links.filter(function (l) { return groupOf[l.id] === g.id; });
         if (!items.length) return;
-        html += '<section class="group"><div class="group-head"><h3>' + U.esc((g.icon || '📁') + ' ' + g.name) + '</h3><span class="count">' + items.length + '</span></div>' +
+        html += '<section class="group"><div class="group-head"><span class="group-ic">' + I('folder') + '</span><h3>' + U.esc(g.name) + '</h3>' +
+          '<span class="count">' + items.length + ' رابط</span></div>' +
           '<div class="lb-grid">' + items.map(card).join('') + '</div></section>';
       });
       const loose = links.filter(function (l) { return !groupOf[l.id]; });
@@ -305,5 +355,5 @@
     }
   }
 
-  window.LB = { scheduleRender: scheduleRender, renderShare: renderShare };
+  window.LB = { scheduleRender: scheduleRender, renderShare: renderShare, isDemo: isDemo };
 })();

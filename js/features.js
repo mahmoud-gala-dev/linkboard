@@ -114,6 +114,7 @@
       '<label class="field"><span>وسوم (فاصلة بينهم)</span><input id="f-tags" placeholder="عمل, تعلم" value="' + esc((isEdit ? DB.tagsOfLink(link.id).map(function (t) { return t.name; }).join(', ') : '')) + '"></label>' +
       '</div>';
     U.modal({
+      icon: 'link',
       title: isEdit ? 'تعديل الرابط' : 'رابط جديد',
       body: body,
       actions: [{ label: isEdit ? 'حفظ' : 'إضافة', cls: 'primary', action: save }],
@@ -159,6 +160,7 @@
     const tags = DB.tagsOfLink(link.id);
     const all = DB.S.tags;
     U.modal({
+      icon: 'tag',
       title: 'وسوم: ' + link.title,
       body: '<div class="chips" id="tag-chips">' +
         all.map(function (t) {
@@ -192,6 +194,7 @@
     const groups = DB.groupsOf(DB.S.pageId);
     if (!groups.length) { U.toast('مفيش مجموعات — اعمل مجموعة الأول'); return groupDialog(); }
     U.modal({
+      icon: 'folder',
       title: 'اختار مجموعة',
       body: '<div class="chips">' + groups.map(function (g) {
         return '<button class="chip" data-g="' + g.id + '">' + esc((g.icon || '📁') + ' ' + g.name) + '</button>';
@@ -210,6 +213,7 @@
     const isEdit = !!group;
     const cur = group || {};
     U.modal({
+      icon: 'folder',
       title: isEdit ? 'تعديل المجموعة' : 'مجموعة جديدة',
       body: '<div class="form-grid">' +
         '<label class="field"><span>الاسم</span><input id="g-name" value="' + esc(cur.name || '') + '"></label>' +
@@ -230,6 +234,7 @@
     const isEdit = !!page;
     const cur = page || {};
     U.modal({
+      icon: 'note',
       title: isEdit ? 'تعديل الصفحة' : 'صفحة جديدة',
       body: '<div class="form-grid"><label class="field"><span>العنوان</span><input id="p-title" value="' + esc(cur.title || '') + '"></label>' +
         '<label class="field"><span>إيموجي</span><input id="p-icon" maxlength="4" value="' + esc(cur.icon || '📄') + '"></label></div>',
@@ -251,6 +256,7 @@
     const isEdit = !!ws;
     const cur = ws || {};
     U.modal({
+      icon: 'layers',
       title: isEdit ? 'تعديل مساحة العمل' : 'مساحة عمل جديدة',
       body: '<div class="form-grid"><label class="field"><span>الاسم</span><input id="w-name" value="' + esc(cur.name || '') + '"></label>' +
         '<label class="field"><span>إيموجي</span><input id="w-icon" maxlength="4" value="' + esc(cur.icon || '🗂️') + '"></label></div>',
@@ -282,6 +288,7 @@
     const mode = existing ? existing.mode : 'private';
     const allow = existing ? existing.allow_copy : false;
     U.modal({
+      icon: 'share',
       title: 'مشاركة: ' + page.title,
       body: '<div class="form-grid">' +
         '<label class="field"><span>نوع المشاركة</span><select id="s-mode">' +
@@ -317,11 +324,12 @@
   /* ---------------- data (export/import) ---------------- */
   function dataDialog() {
     U.modal({
+      icon: 'download',
       title: 'تصدير / استيراد',
       body: '<div class="form-grid">' +
         '<button class="btn" id="x-json">⬇️ تصدير كل البيانات JSON</button>' +
         '<button class="btn" id="x-html">⬇️ تصدير الصفحة الحالية HTML (بوكماركات)</button>' +
-        '<hr style="border:0;border-top:1px solid var(--border);margin:6px 0">' +
+        '<hr style="border:0;border-top:1px solid var(--line);margin:6px 0">' +
         '<button class="btn" id="i-html">⬆️ استيراد بوكماركات HTML</button>' +
         '<button class="btn" id="i-json">⬆️ استيراد JSON</button>' +
         '<p class="hint">استيراد HTML بيقرأ ملف البوكماركات اللي بيطلع من كروم/فايرفوكس، وبيعمل صفحة جديدة فيها المجلدات كمجموعات.</p>' +
@@ -467,13 +475,16 @@
 
   function renderTrash(box) {
     const items = DB.deletedLinks();
-    if (!items.length) { box.innerHTML = '<div class="empty"><h3>السلة فاضية</h3><p>أي رابط تحذفه بيجي هنا وينفع ترجعه.</p></div>'; return; }
-    box.innerHTML = '<div class="page-head"><h2>🗑️ سلة المحذوفات</h2><span class="sub">' + items.length + ' رابط</span><span class="spacer"></span><button class="btn danger" id="empty-trash">تفريغ السلة</button></div>' +
-      '<table class="lb-table"><thead><tr><th>العنوان</th><th>الرابط</th><th>اتحذف</th><th></th></tr></thead><tbody>' +
+    if (!items.length) {
+      box.innerHTML = '<div class="empty"><div class="empty-art">' + U.emptyArt() + '</div><h3>السلة فاضية</h3><p>أي رابط تحذفه بيجي هنا وينفع ترجعه في أي وقت.</p></div>';
+      return;
+    }
+    box.innerHTML = '<div style="display:flex;justify-content:flex-end;margin-bottom:12px"><button class="btn danger" id="empty-trash">' + U.icon('trash') + 'تفريغ السلة</button></div>' +
+      '<div class="lb-table-wrap"><table class="lb-table"><thead><tr><th>العنوان</th><th>الرابط</th><th>اتحذف</th><th></th></tr></thead><tbody>' +
       items.map(function (l) {
-        return '<tr><td>' + esc(l.title) + '</td><td class="url">' + esc(l.url) + '</td><td>' + (l.deleted_at ? new Date(l.deleted_at).toLocaleDateString('ar-EG') : '') + '</td>' +
-          '<td><button class="btn" data-restore="' + l.id + '">تراجع</button> <button class="btn danger" data-purge="' + l.id + '">حذف نهائي</button></td></tr>';
-      }).join('') + '</tbody></table>';
+        return '<tr><td><div class="t-title">' + esc(l.title) + '</div></td><td class="url">' + esc(l.url) + '</td><td>' + (l.deleted_at ? new Date(l.deleted_at).toLocaleDateString('ar-EG') : '') + '</td>' +
+          '<td style="white-space:nowrap"><button class="btn sm" data-restore="' + l.id + '">تراجع</button> <button class="btn sm danger" data-purge="' + l.id + '">حذف نهائي</button></td></tr>';
+      }).join('') + '</tbody></table></div>';
     box.querySelectorAll('[data-restore]').forEach(function (b) {
       b.onclick = function () { DB.restoreLink(b.dataset.restore).then(function () { U.render(); }); };
     });
@@ -498,22 +509,21 @@
       const ls = DB.linksOf(p.id);
       return { page: p, count: ls.length, clicks: ls.reduce(function (n, l) { return n + (l.click_count || 0); }, 0) };
     }).sort(function (a, b) { return b.clicks - a.clicks; });
-    box.innerHTML = '<div class="page-head"><h2>📊 إحصاءات الكليكات</h2></div>' +
-      '<div class="stat-grid">' +
+    box.innerHTML = '<div class="stat-grid">' +
       '<div class="stat"><div class="n">' + links.length + '</div><div class="l">إجمالي الروابط</div></div>' +
       '<div class="stat"><div class="n">' + clicks + '</div><div class="l">إجمالي الكليكات</div></div>' +
       '<div class="stat"><div class="n">' + DB.S.pages.length + '</div><div class="l">الصفحات</div></div>' +
       '<div class="stat"><div class="n">' + DB.S.groups.length + '</div><div class="l">المجموعات</div></div>' +
       '</div>' +
-      '<h3>أكتر روابط بتتفتح</h3>' +
-      '<table class="lb-table"><thead><tr><th>الرابط</th><th>الكليكات</th><th></th></tr></thead><tbody>' +
+      '<h3 class="section-title">' + U.icon('star') + 'أكتر روابط بتتفتح</h3>' +
+      '<div class="lb-table-wrap"><table class="lb-table"><thead><tr><th>الرابط</th><th>الكليكات</th><th style="width:26%"></th></tr></thead><tbody>' +
       (top.length ? top.map(function (l) {
-        return '<tr><td>' + esc(l.title) + '</td><td>' + (l.click_count || 0) + '</td><td style="width:40%"><div class="bar"><i style="width:' + Math.round(((l.click_count || 0) / max) * 100) + '%"></i></div></td></tr>';
-      }).join('') : '<tr><td colspan="3">مفيش كليكات لسه</td></tr>') + '</tbody></table>' +
-      '<h3 style="margin-top:22px">حسب الصفحة</h3>' +
-      '<table class="lb-table"><thead><tr><th>الصفحة</th><th>روابط</th><th>كليكات</th></tr></thead><tbody>' +
-      perPage.map(function (r) { return '<tr><td>' + esc((r.page.icon || '') + ' ' + r.page.title) + '</td><td>' + r.count + '</td><td>' + r.clicks + '</td></tr>'; }).join('') +
-      '</tbody></table>';
+        return '<tr><td><div class="t-title">' + U.iconHtml(l) + esc(l.title) + '</div></td><td>' + (l.click_count || 0) + '</td><td><div class="bar"><i style="width:' + Math.round(((l.click_count || 0) / max) * 100) + '%"></i></div></td></tr>';
+      }).join('') : '<tr><td colspan="3">مفيش كليكات لسه</td></tr>') + '</tbody></table></div>' +
+      '<h3 class="section-title">' + U.icon('layers') + 'حسب الصفحة</h3>' +
+      '<div class="lb-table-wrap"><table class="lb-table"><thead><tr><th>الصفحة</th><th>روابط</th><th>كليكات</th></tr></thead><tbody>' +
+      perPage.map(function (r) { return '<tr><td><div class="t-title">' + esc(r.page.title) + '</div></td><td>' + r.count + '</td><td>' + r.clicks + '</td></tr>'; }).join('') +
+      '</tbody></table></div>';
   }
 
   /* ---------------- duplicates ---------------- */

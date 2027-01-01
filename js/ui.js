@@ -2,6 +2,7 @@
 (function () {
   const $ = function (s, r) { return (r || document).querySelector(s); };
   const $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  const I = function (n, cls) { return window.ICON(n, cls); };
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -36,26 +37,38 @@
   }
 
   const settings = {
-    get theme() { return localStorage.getItem('lb-theme') || 'dark'; },
+    get theme() { return localStorage.getItem('lb-theme') || 'light'; },
     set theme(v) { localStorage.setItem('lb-theme', v); },
     get sidebar() { return localStorage.getItem('lb-sidebar') === '1'; },
     set sidebar(v) { localStorage.setItem('lb-sidebar', v ? '1' : '0'); }
   };
 
-  let mobileOpen = false;
+  function isMobile() { return window.innerWidth <= 900; }
   function sidebarCollapsed() {
-    if (window.innerWidth <= 860) return !mobileOpen;
+    if (isMobile()) return !document.getElementById('shell').classList.contains('drawer-open');
     return settings.sidebar;
   }
   function toggleSidebar() {
-    if (window.innerWidth <= 860) mobileOpen = !mobileOpen;
-    else settings.sidebar = !settings.sidebar;
-    renderSidebar();
+    if (isMobile()) {
+      const shell = $('#shell');
+      shell.classList.toggle('drawer-open');
+    } else {
+      settings.sidebar = !settings.sidebar;
+      renderSidebar();
+    }
   }
+  function closeDrawer() { if (isMobile()) $('#shell').classList.remove('drawer-open'); }
 
   function applyTheme() {
-    document.documentElement.setAttribute('data-theme', settings.theme);
-    const b = $('#theme-btn'); if (b) b.textContent = settings.theme === 'dark' ? '🌙' : '☀️';
+    const t = settings.theme;
+    document.documentElement.setAttribute('data-theme', t);
+    const b = $('#theme-btn');
+    if (b) {
+      b.innerHTML = I(t === 'dark' ? 'sun' : 'moon');
+      b.title = t === 'dark' ? 'الوضع النهاري' : 'الوضع الليلي';
+    }
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', t === 'dark' ? '#0A0E12' : '#F4F6F7');
   }
 
   function applyPageStyles() {
@@ -86,7 +99,16 @@
       $('#toast-act').onclick = function () { el.classList.add('hidden'); action(); };
     }
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { el.classList.add('hidden'); }, actionLabel ? 7000 : 3200);
+    toastTimer = setTimeout(function () { el.classList.add('hidden'); }, actionLabel ? 7000 : 3000);
+  }
+
+  /* ---------- icons for menus (legacy emoji → svg) ---------- */
+  function iconFor(it) {
+    if (it.iconName) return I(it.iconName);
+    const mapped = window.emojiToIcon ? window.emojiToIcon(it.icon) : null;
+    if (mapped) return I(mapped);
+    if (it.icon && /^[a-z-]+$/.test(it.icon)) return I(it.icon);
+    return '';
   }
 
   /* ---------- context menu ---------- */
@@ -94,12 +116,14 @@
     const m = $('#menu');
     m.innerHTML = items.map(function (it, i) {
       if (it.sep) return '<div class="sep"></div>';
-      return '<button data-i="' + i + '" class="' + (it.danger ? 'danger' : '') + '">' + (it.icon ? '<span>' + it.icon + '</span>' : '') + '<span>' + esc(it.label) + '</span></button>';
+      if (it.labelOnly) return '<div class="ctx-label">' + esc(it.labelOnly) + '</div>';
+      const ic = iconFor(it);
+      return '<button data-i="' + i + '" class="' + (it.danger ? 'danger' : '') + '">' + ic + '<span>' + esc(it.label) + '</span></button>';
     }).join('');
     m.classList.remove('hidden');
     const rect = m.getBoundingClientRect();
-    m.style.left = Math.min(x, window.innerWidth - rect.width - 8) + 'px';
-    m.style.top = Math.min(y, window.innerHeight - rect.height - 8) + 'px';
+    m.style.left = Math.max(8, Math.min(x, window.innerWidth - rect.width - 8)) + 'px';
+    m.style.top = Math.max(8, Math.min(y, window.innerHeight - rect.height - 8)) + 'px';
     m.onclick = function (e) {
       const b = e.target.closest('button[data-i]');
       if (!b) return;
@@ -113,10 +137,9 @@
   document.addEventListener('scroll', closeMenu, true);
 
   /* ---------- modal ---------- */
-  let modalOnSubmit = null;
   function modal(opts) {
     const m = $('#modal'), card = $('#modal-card');
-    card.innerHTML = '<h3>' + esc(opts.title || '') + '</h3>' +
+    card.innerHTML = '<h3>' + (opts.icon ? I(opts.icon) : '') + esc(opts.title || '') + '</h3>' +
       '<div id="modal-body">' + (opts.body || '') + '</div>' +
       '<div class="modal-actions">' +
       (opts.actions || []).map(function (a, i) {
@@ -146,7 +169,7 @@
     });
     if (opts.onOpen) opts.onOpen(card);
     const first = card.querySelector('input,textarea,select');
-    if (first) setTimeout(function () { first.focus(); }, 30);
+    if (first) setTimeout(function () { first.focus(); }, 40);
   }
   function closeModal() { $('#modal').classList.add('hidden'); $('#modal-card').innerHTML = ''; }
   $('#modal').addEventListener('mousedown', function (e) { if (e.target.id === 'modal') closeModal(); });
@@ -168,52 +191,98 @@
 
   /* ---------- card ---------- */
   function iconHtml(link) {
-    if (link.icon && /^https?:|^data:/.test(link.icon)) return '<img src="' + esc(link.icon) + '" alt="" onerror="this.style.display=\'none\'">';
+    if (link.icon && /^https?:|^data:/.test(link.icon)) return '<img src="' + esc(link.icon) + '" alt="" loading="lazy" onerror="this.parentNode.textContent=\'' + esc((link.title || hostOf(link.url) || '?').trim().charAt(0)) + '\'">';
+    if (link.icon && window.emojiToIcon && window.emojiToIcon(link.icon)) return I(window.emojiToIcon(link.icon));
     if (link.icon) return '<span>' + esc(link.icon) + '</span>';
     const fav = faviconUrl(link.url);
     const letter = esc((link.title || hostOf(link.url) || '?').trim().charAt(0));
-    return '<img src="' + esc(fav) + '" alt="" onerror="this.parentNode.innerHTML=\'<span>' + letter + '</span>\'">';
+    return '<img src="' + esc(fav) + '" alt="" loading="lazy" onerror="this.parentNode.textContent=\'' + letter + '\'">';
+  }
+
+  function statusTitle(s) {
+    return { ok: 'الرابط شغال', broken: 'الرابط مكسور', slow: 'مش متأكد من الرابط', unknown: 'لسه ما اتفحصش' }[s] || 'حالة الرابط';
   }
 
   function cardHtml(link) {
     const tags = DB.tagsOfLink(link.id);
     const status = link.check_status || 'unknown';
-    return '<article class="card" draggable="true" data-id="' + link.id + '" title="' + esc(link.url) + '">' +
-      '<div class="badges"><span class="dot ' + status + '" title="حالة الرابط"></span>' +
-      (link.click_count ? '<span>' + link.click_count + '↗</span>' : '') + '</div>' +
-      '<div class="fav">' + iconHtml(link) + '</div>' +
-      '<div class="title">' + esc(link.title) + '</div>' +
-      '<div class="host">' + esc(hostOf(link.url)) + '</div>' +
-      (link.description ? '<div class="desc">' + esc(link.description) + '</div>' : '') +
-      (tags.length ? '<div class="tags">' + tags.map(function (t) { return '<span class="tag">' + esc(t.name) + '</span>'; }).join('') + '</div>' : '') +
+    const host = hostOf(link.url);
+    return '<article class="card" draggable="true" data-id="' + link.id + '" tabindex="0" title="' + esc(link.title + ' — ' + link.url) + '">' +
+      '<div class="card-top"><div class="fav">' + iconHtml(link) + '</div>' +
+        '<div class="card-meta">' +
+          (link.click_count ? '<span class="click-count">' + link.click_count + '↗</span>' : '') +
+          '<span class="status ' + status + '" title="' + statusTitle(status) + '"></span>' +
+          '<button class="card-more" data-more="' + link.id + '" title="خيارات" aria-label="خيارات">' + I('more') + '</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="card-body"><div class="title">' + esc(link.title) + '</div>' +
+        (link.description ? '<div class="desc">' + esc(link.description) + '</div>' : '') +
+      '</div>' +
+      (tags.length ? '<div class="tags">' + tags.slice(0, 3).map(function (t) { return '<span class="tag">' + esc(t.name) + '</span>'; }).join('') + '</div>' : '') +
+      '<div class="host">' + I('globe', 'sm') + esc(host) + '</div>' +
       '</article>';
   }
 
   function tableHtml(links) {
-    return '<table class="lb-table"><thead><tr><th>العنوان</th><th>الرابط</th><th>الوسوم</th><th>كليكات</th><th>الحالة</th></tr></thead><tbody>' +
+    return '<div class="lb-table-wrap"><table class="lb-table"><thead><tr><th>العنوان</th><th>الرابط</th><th>الوسوم</th><th>كليكات</th><th>الحالة</th></tr></thead><tbody>' +
       links.map(function (l) {
-        const tags = DB.tagsOfLink(l.id).map(function (t) { return t.name; }).join(', ');
-        return '<tr data-id="' + l.id + '" draggable="true"><td>' + esc(l.title) + '</td><td class="url">' + esc(l.url) + '</td><td>' + esc(tags) + '</td><td>' + (l.click_count || 0) + '</td><td>' + (l.check_status || 'unknown') + '</td></tr>';
-      }).join('') + '</tbody></table>';
+        const tags = DB.tagsOfLink(l.id).map(function (t) { return t.name; }).join('، ');
+        const status = l.check_status || 'unknown';
+        return '<tr data-id="' + l.id + '" draggable="true"><td><div class="t-title"><span class="t-fav">' + iconHtml(l) + '</span>' + esc(l.title) + '</div></td>' +
+          '<td class="url">' + esc(l.url) + '</td><td>' + esc(tags) + '</td><td>' + (l.click_count || 0) + '</td>' +
+          '<td><span class="status ' + status + '" style="display:inline-block"></span></td></tr>';
+      }).join('') + '</tbody></table></div>';
   }
 
   /* ---------- sidebar ---------- */
+  function pageIconHtml(p) {
+    const mapped = window.emojiToIcon ? window.emojiToIcon(p.icon) : null;
+    if (mapped) return I(mapped);
+    return '<span style="font-size:14px;line-height:1">' + esc(p.icon || '📄') + '</span>';
+  }
+
   function renderSidebar() {
     const S = DB.S;
-    const sel = $('#ws-select');
-    sel.innerHTML = S.workspaces.map(function (w) {
-      return '<option value="' + w.id + '"' + (w.id === S.wsId ? ' selected' : '') + '>' + esc((w.icon ? w.icon + ' ' : '') + w.name) + '</option>';
-    }).join('');
+    const ws = DB.byId('workspaces', S.wsId);
+    if (ws) {
+      $('#ws-name').textContent = ws.name || 'مساحتي';
+      const av = $('#ws-avatar');
+      const mapped = window.emojiToIcon ? window.emojiToIcon(ws.icon) : null;
+      av.innerHTML = mapped ? I(mapped, 'sm') : esc((ws.name || 'م').trim().charAt(0));
+    }
     const nav = $('#pages-nav');
     nav.innerHTML = DB.pagesOf(S.wsId).map(function (p) {
-      return '<div class="page-item' + (p.id === S.pageId && S.route === 'page' ? ' active' : '') + '" data-page="' + p.id + '">' +
-        '<span>' + esc(p.icon || '📄') + '</span><span class="pi-name">' + esc(p.title) + '</span></div>';
+      const n = DB.linksOf(p.id).length;
+      return '<div class="page-item' + (p.id === S.pageId && S.route === 'page' ? ' active' : '') + '" data-page="' + p.id + '" title="' + esc(p.title) + '" role="button" tabindex="0">' +
+        '<span class="pi-ic">' + pageIconHtml(p) + '</span><span class="pi-name">' + esc(p.title) + '</span>' +
+        (n ? '<span class="pi-count">' + n + '</span>' : '') + '</div>';
     }).join('');
+
+    /* tags */
+    const tagBox = $('#side-tags');
+    const counts = {};
+    S.linkTags.forEach(function (x) { counts[x.tag_id] = (counts[x.tag_id] || 0) + 1; });
+    const tags = S.tags.filter(function (t) { return counts[t.id]; })
+      .sort(function (a, b) { return (counts[b.id] || 0) - (counts[a.id] || 0); }).slice(0, 8);
+    if (tags.length) {
+      tagBox.innerHTML = '<div class="side-head"><span>الوسوم</span></div>' +
+        tags.map(function (t) {
+          return '<div class="tag-item' + (S.tag === t.id ? ' on' : '') + '" data-tag="' + t.id + '" role="button" tabindex="0">' +
+            '<span class="hash">#</span><span>' + esc(t.name) + '</span><span class="n">' + counts[t.id] + '</span></div>';
+        }).join('') +
+        (S.tag ? '<div class="tag-item" data-tag="" role="button" tabindex="0">' + I('x', 'sm') + '<span>إلغاء الفلتر</span></div>' : '');
+    } else {
+      tagBox.innerHTML = '';
+    }
+
     const tc = DB.deletedLinks().length;
     const pill = $('#trash-count');
     pill.textContent = tc;
     pill.classList.toggle('hidden', !tc);
-    $('#user-email').textContent = (S.user && S.user.email) || '';
+    const email = (S.user && S.user.email) || '';
+    $('#user-email').textContent = email;
+    $('#user-name').textContent = email ? email.split('@')[0] : 'حسابي';
+    $('#user-avatar').textContent = (email || 'M').trim().charAt(0).toUpperCase();
     $$('.side-btn[data-route]').forEach(function (b) {
       b.classList.toggle('active', S.route === b.dataset.route);
     });
@@ -224,15 +293,31 @@
   function renderPageHead() {
     const p = DB.currentPage();
     const head = $('#page-head');
-    if (!p || DB.S.route !== 'page') { head.innerHTML = ''; return; }
+    const S = DB.S;
+    if (S.route === 'trash') {
+      head.innerHTML = '<div class="ph-icon">' + I('trash') + '</div>' +
+        '<div class="ph-text"><h1>سلة المحذوفات</h1><div class="sub">' + DB.deletedLinks().length + ' رابط · ينفع ترجعهم في أي وقت</div></div>';
+      return;
+    }
+    if (S.route === 'stats') {
+      head.innerHTML = '<div class="ph-icon">' + I('chart') + '</div>' +
+        '<div class="ph-text"><h1>إحصاءات الكليكات</h1><div class="sub">أكتر الروابط اللي بتتفتح، وحسب كل صفحة</div></div>';
+      return;
+    }
+    if (!p) { head.innerHTML = ''; return; }
     const total = DB.linksOf(p.id).length;
-    const share = DB.S.shares.find(function (s) { return s.page_id === p.id; });
-    head.innerHTML = '<h2>' + esc((p.icon || '') + ' ' + p.title) + '</h2>' +
-      '<span class="sub">' + total + ' رابط · عرض ' + viewName(p.view_mode) + (share ? ' · <b>مشتركة (' + (share.mode === 'public' ? 'عامة' : 'قراءة') + ')</b>' : '') + '</span>' +
-      '<span class="spacer"></span>' +
-      '<button class="btn" id="head-add">＋ رابط</button>' +
-      '<button class="btn" id="head-group">＋ مجموعة</button>' +
-      '<button class="btn" id="head-widget">＋ ودجة</button>';
+    const share = S.shares.find(function (s) { return s.page_id === p.id; });
+    const groups = DB.groupsOf(p.id).length;
+    head.innerHTML = '<div class="ph-icon">' + pageIconHtml(p) + '</div>' +
+      '<div class="ph-text"><h1>' + esc(p.title) + '</h1>' +
+      '<div class="sub"><span>' + total + ' رابط</span><span class="sep"></span><span>' + groups + ' مجموعة</span><span class="sep"></span><span>' + viewName(p.view_mode) + '</span>' +
+      (share ? '<span class="badge">' + I('share', 'sm') + (share.mode === 'public' ? 'عامة' : 'قراءة فقط') + '</span>' : '') +
+      '</div></div>' +
+      '<div class="ph-actions">' +
+        '<button class="btn" id="head-group">' + I('folderplus') + 'مجموعة</button>' +
+        '<button class="btn" id="head-widget">' + I('sparkles') + 'ودجة</button>' +
+        '<button class="btn primary" id="head-add">' + I('plus') + 'رابط جديد</button>' +
+      '</div>';
     $('#head-add').onclick = function () { Features.linkDialog(); };
     $('#head-group').onclick = function () { Features.groupDialog(); };
     $('#head-widget').onclick = function () { Widgets.widgetDialog(); };
@@ -240,6 +325,19 @@
   }
   function viewName(v) {
     return { grid: 'شبكة', list: 'قائمة', table: 'جدول', icons: 'أيقونات' }[v] || 'شبكة';
+  }
+
+  /* ---------- empty state ---------- */
+  function emptyArt() {
+    return '<svg viewBox="0 0 120 96" width="120" height="96" fill="none" aria-hidden="true">' +
+      '<rect x="6" y="14" width="108" height="70" rx="12" stroke="currentColor" stroke-opacity=".25" stroke-width="2" stroke-dasharray="5 5"/>' +
+      '<rect x="18" y="26" width="38" height="26" rx="7" fill="currentColor" fill-opacity=".14"/>' +
+      '<rect x="62" y="26" width="40" height="26" rx="7" fill="currentColor" fill-opacity=".08"/>' +
+      '<rect x="18" y="58" width="40" height="14" rx="7" fill="currentColor" fill-opacity=".08"/>' +
+      '<rect x="62" y="58" width="26" height="14" rx="7" fill="currentColor" fill-opacity=".14"/>' +
+      '<circle cx="37" cy="39" r="6" fill="currentColor" fill-opacity=".45"/>' +
+      '<path d="M22 46c3-4 6-5 9-3s5 4 9 1" stroke="currentColor" stroke-opacity=".45" stroke-width="2" stroke-linecap="round"/>' +
+      '</svg>';
   }
 
   /* ---------- content ---------- */
@@ -250,7 +348,9 @@
     if (S.route === 'stats') { Features.renderStats(box); return; }
     const p = DB.currentPage();
     if (!p) {
-      box.innerHTML = '<div class="empty"><h3>مفيش صفحة</h3><p>اعمل صفحة جديدة من القائمة.</p></div>';
+      box.innerHTML = '<div class="empty"><div class="empty-art">' + emptyArt() + '</div><h3>مفيش صفحة لسه</h3><p>اعمل صفحة جديدة من القائمة على الشمال وابدأ تضيف روابطك.</p>' +
+        '<div class="empty-actions"><button class="btn primary" id="empty-page">' + I('plus') + 'صفحة جديدة</button></div></div>';
+      const b = $('#empty-page'); if (b) b.onclick = function () { Features.pageDialog(); };
       return;
     }
     const all = DB.linksOf(p.id).filter(matchLink);
@@ -263,11 +363,24 @@
       if (gl && grouped[gl.group_id]) grouped[gl.group_id].push(l); else loose.push(l);
     });
 
-    if (!all.length && !S.search && !S.tag) {
-      box.innerHTML = '<div class="empty"><h3>الصفحة فاضية</h3><p>أضف أول رابط، أو استورد بوكماركات من المتصفح.</p>' +
-        '<button class="btn primary" id="empty-add">＋ أضف رابط</button> <button class="btn" id="empty-import">⬇️ استيراد HTML</button></div>';
+    if (!all.length && (S.search || S.tag)) {
+      box.innerHTML = '<div class="empty"><div class="empty-art" style="color:var(--muted)">' + emptyArt() + '</div>' +
+        '<h3>مفيش نتايج</h3><p>جرّب كلمة تانية، أو شيل فلتر الوسم.</p>' +
+        '<div class="empty-actions"><button class="btn" id="clear-filters">' + I('refresh') + 'مسح البحث والفلاتر</button></div></div>';
+      const cf = $('#clear-filters');
+      if (cf) cf.onclick = function () { DB.S.search = ''; DB.S.tag = null; const s = $('#search'); if (s) s.value = ''; render(); };
+      return;
+    }
+
+    if (!all.length) {
+      box.innerHTML = '<div class="empty"><div class="empty-art">' + emptyArt() + '</div>' +
+        '<h3>الصفحة فاضية</h3><p>ابدأ بأول رابط، أو استورد بوكماركات من المتصفح وكل مجلد هيبقى مجموعة.</p>' +
+        '<div class="empty-actions"><button class="btn primary" id="empty-add">' + I('plus') + 'أضف أول رابط</button>' +
+        '<button class="btn" id="empty-import">' + I('download') + 'استيراد بوكماركات</button>' +
+        '<button class="btn ghost" id="empty-group">' + I('folderplus') + 'مجموعة جديدة</button></div></div>';
       $('#empty-add').onclick = function () { Features.linkDialog(); };
-      $('#empty-import').onclick = function () { Features.importDialog(); };
+      $('#empty-import').onclick = function () { Features.dataDialog(); };
+      $('#empty-group').onclick = function () { Features.groupDialog(); };
       return;
     }
 
@@ -280,20 +393,37 @@
     let html = '';
     groups.forEach(function (g) {
       const links = grouped[g.id] || [];
+      const mapped = window.emojiToIcon ? window.emojiToIcon(g.icon) : null;
       html += '<section class="group" data-group="' + g.id + '">' +
-        '<div class="group-head"><h3>' + esc((g.icon || '📁') + ' ' + g.name) + '</h3>' +
-        '<span class="count">' + links.length + ' رابط</span><span class="spacer"></span>' +
-        '<button class="btn ghost" data-openall="' + g.id + '">فتح الكل ↗</button></div>' +
-        '<div class="lb-grid ' + view + '">' + (links.length ? links.map(cardHtml).join('') : '<div class="w-empty">اسحب روابط هنا أو أضف روابط للمجموعة.</div>') + '</div>' +
+        '<div class="group-head">' +
+          '<span class="group-ic">' + (mapped ? I(mapped) : '<span style="font-size:15px">' + esc(g.icon || '📁') + '</span>') + '</span>' +
+          '<h3>' + esc(g.name) + '</h3>' +
+          '<span class="count">' + links.length + ' رابط</span>' +
+          '<span class="spacer"></span>' +
+          '<div class="group-actions">' +
+            '<button class="btn" data-openall="' + g.id + '">' + I('external') + 'فتح الكل</button>' +
+            '<button class="btn ghost sm" data-gmenu="' + g.id + '" title="خيارات المجموعة">' + I('more') + '</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="lb-grid ' + view + '">' + (links.length ? links.map(cardHtml).join('') :
+          '<div class="empty compact" style="grid-column:1/-1"><p class="hint">اسحب روابط هنا أو أضف روابط للمجموعة.</p></div>') + '</div>' +
         '</section>';
     });
     if (loose.length || !groups.length) {
-      html += '<div class="lb-grid ' + view + '">' + loose.map(cardHtml).join('') + '</div>';
+      html += (groups.length ? '<div class="group-head" style="margin:18px 2px 10px"><h3 style="font-size:var(--fs-13);color:var(--muted)">روابط غير مجمّعة</h3><span class="count">' + loose.length + '</span></div>' : '') +
+        '<div class="lb-grid ' + view + '">' + loose.map(cardHtml).join('') + '</div>';
     }
     box.innerHTML = html;
     bindCards(box);
     $$('[data-openall]', box).forEach(function (b) {
-      b.onclick = function () { Features.openGroup(b.dataset.openall); };
+      b.onclick = function (e) { e.stopPropagation(); Features.openGroup(b.dataset.openall); };
+    });
+    $$('[data-gmenu]', box).forEach(function (b) {
+      b.onclick = function (e) {
+        e.stopPropagation();
+        const r = b.getBoundingClientRect();
+        Features.groupMenu(r.left, r.bottom + 6, DB.byId('groups', b.dataset.gmenu));
+      };
     });
   }
 
@@ -306,10 +436,21 @@
         if (e.target.closest('button')) return;
         Features.openLink(link);
       };
+      el.onkeydown = function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); Features.openLink(link); }
+      };
       el.oncontextmenu = function (e) {
         e.preventDefault();
         Features.linkMenu(e.clientX, e.clientY, link);
       };
+      const more = el.querySelector('[data-more]');
+      if (more) {
+        more.onclick = function (e) {
+          e.stopPropagation();
+          const r = more.getBoundingClientRect();
+          Features.linkMenu(r.left - 170, r.bottom + 6, link);
+        };
+      }
       el.ondragstart = function (e) {
         e.dataTransfer.setData('text/link', id);
         e.dataTransfer.effectAllowed = 'move';
@@ -333,12 +474,24 @@
         Features.groupMenu(e.clientX, e.clientY, DB.byId('groups', g.dataset.group));
       };
     });
-    $('#content').oncontextmenu = function (e) {
-      if (e.target.closest('.card') || e.target.closest('.group')) return;
+    const content = $('#content');
+    content.oncontextmenu = function (e) {
+      if (e.target.closest('.card') || e.target.closest('.group') || e.target.closest('tr[data-id]')) return;
       e.preventDefault();
       Features.canvasMenu(e.clientX, e.clientY);
     };
   }
+
+  /* ---------- sidebar events (delegated once) ---------- */
+  document.addEventListener('click', function (e) {
+    const tag = e.target.closest('[data-tag]');
+    if (tag) {
+      DB.S.tag = tag.dataset.tag || null;
+      if (DB.S.route !== 'page') DB.S.route = 'page';
+      render();
+      return;
+    }
+  });
 
   function render() {
     const S = DB.S;
@@ -348,15 +501,14 @@
     renderPageHead();
     Widgets.renderWidgets();
     renderContent();
-    const hint = $('#search-hint');
-    if (hint) hint.textContent = S.search ? '' : 'Ctrl+K';
   }
 
   window.UI = {
     $: $, $$: $$, esc: esc, norm: norm, hostOf: hostOf, normalizeUrl: normalizeUrl, faviconUrl: faviconUrl,
     settings: settings, applyTheme: applyTheme, toast: toast,
     openMenu: openMenu, closeMenu: closeMenu, modal: modal, closeModal: closeModal,
-    toggleSidebar: toggleSidebar, render: render, renderContent: renderContent, renderSidebar: renderSidebar, renderPageHead: renderPageHead,
-    matchLink: matchLink, viewName: viewName, cardHtml: cardHtml
+    toggleSidebar: toggleSidebar, closeDrawer: closeDrawer, isMobile: isMobile,
+    render: render, renderContent: renderContent, renderSidebar: renderSidebar, renderPageHead: renderPageHead,
+    matchLink: matchLink, viewName: viewName, cardHtml: cardHtml, iconHtml: iconHtml, icon: I, emptyArt: emptyArt
   };
 })();
