@@ -19,23 +19,27 @@
 
   const TABLES = ['workspaces', 'pages', 'links', 'groups', 'group_links', 'tags', 'link_tags', 'widgets', 'shares'];
 
-  function arr(name) { return S[name]; }
-  function byId(name, id) { return (S[name] || []).find(function (r) { return r.id === id; }) || null; }
+  const KEY = { group_links: 'groupLinks', link_tags: 'linkTags' };
+  function keyOf(t) { return KEY[t] || t; }
+  function arr(name) { return S[keyOf(name)]; }
+  function byId(name, id) { return (S[keyOf(name)] || []).find(function (r) { return r.id === id; }) || null; }
 
   function push(name, row) {
-    const list = S[name];
+    const list = S[keyOf(name)];
     const i = list.findIndex(function (r) { return r.id === row.id; });
     if (i >= 0) list[i] = Object.assign({}, list[i], row); else list.push(row);
     sortTable(name);
   }
   function drop(name, id) {
-    S[name] = S[name].filter(function (r) { return r.id !== id; });
+    const k = keyOf(name);
+    S[k] = S[k].filter(function (r) { return r.id !== id; });
   }
   function sortTable(name) {
-    if (!S[name]) return;
-    if (name === 'tags') S[name].sort(function (a, b) { return (a.name || '').localeCompare(b.name || ''); });
+    const k = keyOf(name);
+    if (!S[k]) return;
+    if (k === 'tags') S[k].sort(function (a, b) { return (a.name || '').localeCompare(b.name || ''); });
     else if (name === 'group_links' || name === 'link_tags') { /* keep */ }
-    else S[name].sort(function (a, b) { return (a.position || 0) - (b.position || 0); });
+    else if (k !== 'linkTags') S[k].sort(function (a, b) { return (a.position || 0) - (b.position || 0); });
   }
 
   /* ---------- auth ---------- */
