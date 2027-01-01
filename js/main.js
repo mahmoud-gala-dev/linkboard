@@ -297,13 +297,40 @@
   }
 
   /* ---------------- public share view ---------------- */
-  async function renderShare(token) {
+  async function renderShare(token, passHash) {
     const box = $('#share-body');
     $('#share').classList.remove('hidden');
     box.innerHTML = '<div class="empty compact"><p class="hint">بيحمّل…</p></div>';
     try {
-      const data = await DB.getSharedPage(token);
-      if (!data || data.error) {
+      const data = await DB.getSharedPage(token, passHash);
+      if (data && data.error === 'password_required') {
+        $('#share-name').textContent = 'صفحة مقفولة';
+        box.innerHTML = '<div class="lockbox"><div class="lock-ic">' + I('sliders') + '</div>' +
+          '<h3>الصفحة دي محمية بكلمة سر</h3><p class="hint">اكتب كلمة السر اللي صاحب الصفحة بعتها لك.</p>' +
+          '<div class="share-link" style="max-width:420px;margin:0 auto"><input id="share-pass" type="password" placeholder="كلمة السر" autocomplete="current-password"><button class="btn primary" id="share-pass-go">فتح</button></div>' +
+          '<p class="auth-msg" id="share-pass-msg"></p></div>';
+        const go = async function () {
+          const v = $('#share-pass').value;
+          if (!v) return;
+          const h = await V2.sha256(v);
+          const again = await DB.getSharedPage(token, h);
+          if (again && again.error === 'password_required') { $('#share-pass-msg').textContent = 'كلمة السر غلط'; return; }
+          renderShareWith(token, again);
+        };
+        $('#share-pass-go').onclick = go;
+        $('#share-pass').onkeydown = function (e) { if (e.key === 'Enter') go(); };
+        return;
+      }
+      renderShareWith(token, data);
+    } catch (e) {
+      box.innerHTML = '<div class="empty"><h3>خطأ</h3><p>' + U.esc(e.message || '') + '</p></div>';
+    }
+  }
+
+  function renderShareWith(token, data) {
+    const box = $('#share-body');
+    $('#share').classList.remove('hidden');
+    if (!data || data.error) {
         box.innerHTML = '<div class="empty"><div class="empty-art">' + U.emptyArt() + '</div><h3>الرابط مش متاح</h3><p>' +
           (data && data.error === 'expired' ? 'المشاركة انتهت.' : 'الصفحة مش موجودة أو اتلغت المشاركة.') + '</p></div>';
         return;
@@ -350,9 +377,6 @@
           } catch (e) { U.toast('مش قادر أنسخ: ' + (e.message || e)); }
         };
       } else btn.hidden = true;
-    } catch (e) {
-      box.innerHTML = '<div class="empty"><h3>خطأ</h3><p>' + U.esc(e.message || '') + '</p></div>';
-    }
   }
 
   window.LB = { scheduleRender: scheduleRender, renderShare: renderShare, isDemo: isDemo };

@@ -7,7 +7,7 @@
   const S = {
     user: null,
     workspaces: [], pages: [], links: [], groups: [], groupLinks: [],
-    tags: [], linkTags: [], widgets: [], shares: [],
+    tags: [], linkTags: [], widgets: [], shares: [], clicks: [],
     wsId: null, pageId: null,
     search: '', tag: null, route: 'page',
     ready: false
@@ -87,7 +87,8 @@
       sb.from('tags').select('*'),
       sb.from('link_tags').select('*'),
       sb.from('widgets').select('*').order('position'),
-      sb.from('shares').select('*')
+      sb.from('shares').select('*'),
+      sb.from('clicks').select('link_id,clicked_at').order('clicked_at', { ascending: false }).limit(1000)
     ];
     const res = await Promise.all(q);
     for (const r of res) if (r.error) throw r.error;
@@ -100,6 +101,7 @@
     S.linkTags = res[6].data || [];
     S.widgets = res[7].data || [];
     S.shares = res[8].data || [];
+    S.clicks = (res[9] && res[9].data) || [];
     TABLES.forEach(sortTable);
     await bootstrap();
     if (!S.wsId || !byId('workspaces', S.wsId)) S.wsId = S.workspaces[0] ? S.workspaces[0].id : null;
@@ -244,20 +246,39 @@
     return update('links', linkId, { check_status: status, checked_at: now() });
   }
 
-  async function createShare(pageId, mode, allowCopy) {
+  /* reorder a page's links to the given id order */
+  async function reorderLinks(pageId, orderedIds) {
+    const rows = orderedIds.map(function (id, i) { return { id: id, position: i }; });
+    rows.forEach(function (r) {
+      const l = byId('links', r.id);
+      if (l) l.position = r.position;
+    });
+    sortTable('links');
+    if (S.demo) { notify('links'); return true; }
+    const results = await Promise.all(rows.map(function (r) {
+      return sb.from('links').update({ position: r.position }).eq('id', r.id);
+    }));
+    for (const r of results) if (r.error) throw r.error;
+    notify('links');
+    return true;
+  }
+
+  async function createShare(pageId, mode, allowCopy, passHash) {
     const existing = S.shares.find(function (s) { return s.page_id === pageId; });
     if (existing) {
-      return update('shares', existing.id, { mode: mode, allow_copy: !!allowCopy });
+      const patch = { mode: mode, allow_copy: !!allowCopy };
+      if (passHash !== undefined) patch.pass_hash = passHash;
+      return update('shares', existing.id, patch);
     }
-    return insert('shares', { page_id: pageId, mode: mode, allow_copy: !!allowCopy });
+    return insert('shares', { page_id: pageId, mode: mode, allow_copy: !!allowCopy, pass_hash: passHash || null });
   }
   async function revokeShare(pageId) {
     const existing = S.shares.find(function (s) { return s.page_id === pageId; });
     if (existing) await remove('shares', existing.id);
   }
 
-  async function getSharedPage(token) {
-    const r = await sb.rpc('get_shared_page', { p_token: token });
+  async function getSharedPage(token, passHash) {
+    const r = await sb.rpc('get_shared_page', { p_token: token, p_pass: passHash || null });
     if (r.error) throw r.error;
     return r.data;
   }
@@ -313,7 +334,7 @@
     addLink: addLink, trashLink: trashLink, restoreLink: restoreLink,
     addGroup: addGroup, setLinkGroup: setLinkGroup,
     ensureTag: ensureTag, addLinkTag: addLinkTag, removeLinkTag: removeLinkTag,
-    recordClick: recordClick, setCheck: setCheck,
+    recordClick: recordClick, setCheck: setCheck, reorderLinks: reorderLinks,
     createShare: createShare, revokeShare: revokeShare,
     getSharedPage: getSharedPage, importSharedPage: importSharedPage,
     startRealtime: startRealtime, stopRealtime: stopRealtime

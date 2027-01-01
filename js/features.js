@@ -85,6 +85,8 @@
     U.openMenu(x, y, [
       { icon: '✏️', label: 'تعديل الصفحة', action: function () { pageDialog(page); } },
       { icon: '🔗', label: 'مشاركة الصفحة', action: function () { shareDialog(page); } },
+      { icon: '🔒', label: 'كلمة سر للصفحة', action: function () { pagePasswordDialog(page); } },
+      { icon: '🖨️', label: 'طباعة / PDF', action: function () { window.print(); } },
       { sep: true },
       { icon: '🗑️', label: 'حذف الصفحة', danger: true, action: async function () {
         if (!confirm('تحذف الصفحة وكل روابطها؟')) return;
@@ -95,6 +97,29 @@
     ]);
   }
 
+  /* ---------------- page password ---------------- */
+  function pagePasswordDialog(page) {
+    const existing = DB.S.shares.find(function (s) { return s.page_id === page.id; });
+    if (!existing) {
+      U.toast('اعمل مشاركة للصفحة الأول، وبعدين تقدر تقفلها بكلمة سر');
+      return shareDialog(page);
+    }
+    const locked = !!existing.pass_hash;
+    U.modal({
+      icon: 'sliders',
+      title: 'كلمة سر: ' + page.title,
+      body: '<div class="form-grid">' +
+        '<p class="hint">' + (locked ? 'الصفحة مقفولة بكلمة سر حاليًا. اكتب كلمة سر جديدة أو سيبها فاضية وشيل القفل.' : 'مفيش قفل. اكتب كلمة سر وهتتطلب من أي حد يفتح رابط المشاركة.') + '</p>' +
+        '<label class="field"><span>كلمة السر</span><input id="pp-pass" type="password" placeholder="••••••" autocomplete="new-password"></label></div>',
+      actions: [{ label: locked ? 'حفظ / إزالة' : 'قفل', cls: 'primary', action: async function (card) {
+        const v = $('#pp-pass', card).value.trim();
+        const hash = v ? await V2.sha256(v) : null;
+        await DB.update('shares', existing.id, { pass_hash: hash });
+        U.toast(hash ? 'اتقفلت بكلمة سر' : 'اتشال القفل');
+      } }]
+    });
+  }
+
   /* ---------------- link dialog ---------------- */
   function linkDialog(link) {
     const isEdit = !!link;
@@ -103,7 +128,7 @@
     const curGroup = link ? (DB.S.groupLinks.find(function (g) { return g.link_id === link.id; }) || {}).group_id : '';
     const body =
       '<div class="form-grid">' +
-      '<label class="field"><span>الرابط</span><input id="f-url" dir="ltr" placeholder="https://…" value="' + esc(cur.url || '') + '"></label>' +
+      '<label class="field"><span>الرابط</span><div class="share-link"><input id="f-url" dir="ltr" placeholder="https://…" value="' + esc(cur.url || '') + '"><button class="btn" type="button" id="f-paste" title="لصق من الحافظة">لصق</button></div></label>' +
       '<label class="field"><span>العنوان</span><input id="f-title" placeholder="اسم الرابط" value="' + esc(cur.title || '') + '"></label>' +
       '<label class="field"><span>وصف (اختياري)</span><textarea id="f-desc" rows="2">' + esc(cur.description || '') + '</textarea></label>' +
       '<div class="row2">' +
@@ -120,6 +145,15 @@
       actions: [{ label: isEdit ? 'حفظ' : 'إضافة', cls: 'primary', action: save }],
       onOpen: function (card) {
         const url = $('#f-url', card), title = $('#f-title', card);
+        const pasteBtn = $('#f-paste', card);
+        if (pasteBtn) pasteBtn.onclick = async function () {
+          try {
+            const t = (await navigator.clipboard.readText()).trim();
+            if (!t) return U.toast('الحافظة فاضية');
+            url.value = t;
+            if (!title.value.trim()) title.value = U.hostOf(t) || '';
+          } catch (e) { U.toast('المتصفح منع القراءة من الحافظة — الصق يدوي'); }
+        };
         url.addEventListener('blur', function () {
           if (!title.value.trim() && url.value.trim()) {
             let guess = U.hostOf(url.value) || url.value;
@@ -128,6 +162,18 @@
           if (url.value.trim() && !/^https?:\/\//i.test(url.value.trim())) url.value = 'https://' + url.value.trim();
         });
         setTimeout(function () { url.focus(); }, 40);
+        if (!isEdit && !url.value) {
+          try {
+            navigator.clipboard.readText().then(function (t) {
+              const v = String(t || '').trim();
+              if (/^(https?:\/\/)?([\w-]+\.)+[a-z]{2,}(\/\S*)?$/i.test(v)) {
+                url.value = v;
+                title.value = U.hostOf(v) || '';
+                U.toast('لقيت رابط في الحافظة');
+              }
+            }).catch(function () {});
+          } catch (e) { /* ignore */ }
+        }
       }
     });
 
@@ -294,17 +340,20 @@
         '<label class="field"><span>نوع المشاركة</span><select id="s-mode">' +
         '<option value="private"' + (mode === 'private' ? ' selected' : '') + '>خاصة (مش مشتركة)</option>' +
         '<option value="read"' + (mode === 'read' ? ' selected' : '') + '>رابط قراءة فقط</option>' +
-        '<option value="public"' + (mode === 'public' ? ' selected' : '') + '>عامة (قراءة + نسخ)</option>' +
+        '<option value="public"' + (mode === 'public' ? ' selected' : '') + '>عامة (قراءة + نسخ + تظهر في الصفحات العامة)</option>' +
         '</select></label>' +
         '<label class="field" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="s-copy"' + (allow ? ' checked' : '') + '> السماح بنسخ الصفحة لمساحة المستخدم</label>' +
+        '<label class="field"><span>كلمة سر للصفحة (اختياري)</span><input id="s-pass" type="password" autocomplete="new-password" placeholder="' + (existing && existing.pass_hash ? 'مقفولة — اكتب كلمة سر جديدة أو سيبها فاضية وتشيل القفل' : 'اتركها فاضية لو مش عايز قفل') + '"></label>' +
         '<div id="s-linkwrap"></div>' +
-        '<p class="hint">رابط القراءة يفتح من غير تسجيل دخول. العامة بتسمح لأي حد داخل بـLinkboard ينسخ الصفحة عنده.</p>' +
+        '<p class="hint">رابط القراءة يفتح من غير تسجيل دخول. العامة بتسمح لأي حد داخل بـLinkboard ينسخ الصفحة عنده، وبتظهر في دليل الصفحات العامة.</p>' +
         '</div>',
       actions: [{ label: 'حفظ', cls: 'primary', action: async function (card) {
         const m = $('#s-mode', card).value;
         const ac = $('#s-copy', card).checked;
         if (m === 'private') { await DB.revokeShare(page.id); U.toast('اتلغت المشاركة'); U.render(); return; }
-        const s = await DB.createShare(page.id, m, ac);
+        const pass = $('#s-pass', card).value.trim();
+        const hash = pass ? await V2.sha256(pass) : null;
+        const s = await DB.createShare(page.id, m, ac, hash);
         const url = shareLink(s.token);
         $('#s-linkwrap', card).innerHTML = '<label class="field"><span>الرابط</span><div class="share-link"><input id="s-url" dir="ltr" readonly value="' + esc(url) + '"><button class="btn" type="button" id="s-copy-btn">نسخ</button></div></label>';
         $('#s-copy-btn', card).onclick = function () { copyText(url); };
@@ -329,23 +378,170 @@
       body: '<div class="form-grid">' +
         '<button class="btn" id="x-json">⬇️ تصدير كل البيانات JSON</button>' +
         '<button class="btn" id="x-html">⬇️ تصدير الصفحة الحالية HTML (بوكماركات)</button>' +
+        '<button class="btn" id="x-csv">⬇️ تصدير الصفحة الحالية CSV</button>' +
+        '<button class="btn" id="x-md">⬇️ تصدير الصفحة الحالية Markdown</button>' +
         '<hr style="border:0;border-top:1px solid var(--line);margin:6px 0">' +
         '<button class="btn" id="i-html">⬆️ استيراد بوكماركات HTML</button>' +
         '<button class="btn" id="i-json">⬆️ استيراد JSON</button>' +
-        '<p class="hint">استيراد HTML بيقرأ ملف البوكماركات اللي بيطلع من كروم/فايرفوكس، وبيعمل صفحة جديدة فيها المجلدات كمجموعات.</p>' +
+        '<button class="btn" id="i-csv">⬆️ استيراد CSV</button>' +
+        '<button class="btn" id="i-md">⬆️ استيراد Markdown</button>' +
+        '<button class="btn" id="i-bulk">➕ إضافة روابط متعددة (لصق قائمة)</button>' +
+        '<p class="hint">استيراد HTML بيقرأ ملف البوكماركات اللي بيطلع من كروم/فايرفوكس، وبيعمل صفحة جديدة فيها المجلدات كمجموعات. CSV و Markdown بيدعموا ملفات بسيطة: عمود/سطر لكل رابط.</p>' +
         '</div>',
       actions: [{ label: 'إغلاق', cls: 'ghost' }],
       onOpen: function (card) {
         $('#x-json', card).onclick = function () {
           const S = DB.S;
-          const dump = { app: 'linkboard', version: 1, exported_at: new Date().toISOString(), workspaces: S.workspaces, pages: S.pages, links: S.links, groups: S.groups, group_links: S.groupLinks, tags: S.tags, link_tags: S.linkTags, widgets: S.widgets };
+          const dump = { app: 'linkboard', version: 2, exported_at: new Date().toISOString(), workspaces: S.workspaces, pages: S.pages, links: S.links, groups: S.groups, group_links: S.groupLinks, tags: S.tags, link_tags: S.linkTags, widgets: S.widgets };
           download('linkboard-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(dump, null, 2), 'application/json');
         };
         $('#x-html', card).onclick = function () { exportHtml(DB.S.pageId); };
+        $('#x-csv', card).onclick = function () { exportCsv(DB.S.pageId); };
+        $('#x-md', card).onclick = function () { exportMarkdown(DB.S.pageId); };
         $('#i-html', card).onclick = function () { pickFile('.html,text/html', importHtml); };
         $('#i-json', card).onclick = function () { pickFile('.json,application/json', importJson); };
+        $('#i-csv', card).onclick = function () { pickFile('.csv,text/csv,text/plain', importCsv); };
+        $('#i-md', card).onclick = function () { pickFile('.md,.markdown,.txt,text/plain', importMarkdown); };
+        $('#i-bulk', card).onclick = function () { U.closeModal(); V2.bulkAddDialog(); };
       }
     });
+  }
+
+  /* ---------------- csv / markdown ---------------- */
+  function pageRows(pageId) {
+    const groups = DB.groupsOf(pageId);
+    const gname = {};
+    groups.forEach(function (g) { gname[g.id] = g.name; });
+    return DB.linksOf(pageId).map(function (l) {
+      const gl = DB.S.groupLinks.find(function (x) { return x.link_id === l.id; });
+      return {
+        title: l.title, url: l.url, description: l.description || '',
+        group: (gl && gname[gl.group_id]) || '',
+        tags: DB.tagsOfLink(l.id).map(function (t) { return t.name; }).join(' '),
+        clicks: l.click_count || 0
+      };
+    });
+  }
+  function csvCell(v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }
+  function exportCsv(pageId) {
+    const page = DB.byId('pages', pageId);
+    if (!page) return;
+    const rows = pageRows(pageId);
+    const head = ['العنوان', 'الرابط', 'الوصف', 'المجموعة', 'الوسوم', 'الكليكات'];
+    const csv = [head.map(csvCell).join(',')].concat(rows.map(function (r) {
+      return [r.title, r.url, r.description, r.group, r.tags, r.clicks].map(csvCell).join(',');
+    })).join('\r\n');
+    download('linkboard-' + page.title.replace(/\s+/g, '-') + '.csv', '\ufeff' + csv, 'text/csv;charset=utf-8');
+  }
+  function exportMarkdown(pageId) {
+    const page = DB.byId('pages', pageId);
+    if (!page) return;
+    const rows = pageRows(pageId);
+    const byGroup = {};
+    rows.forEach(function (r) { (byGroup[r.group || ''] = byGroup[r.group || ''] || []).push(r); });
+    let md = '# ' + page.title + '\n\n';
+    Object.keys(byGroup).forEach(function (g) {
+      md += '## ' + (g || 'بدون مجموعة') + '\n\n';
+      byGroup[g].forEach(function (r) {
+        md += '- [' + r.title + '](' + r.url + ')' + (r.description ? ' — ' + r.description : '') + (r.tags ? ' `' + r.tags + '`' : '') + '\n';
+      });
+      md += '\n';
+    });
+    download('linkboard-' + page.title.replace(/\s+/g, '-') + '.md', md, 'text/markdown;charset=utf-8');
+  }
+
+  function parseCsv(text) {
+    const rows = [];
+    let cur = [], cell = '', q = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (q) {
+        if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+        else if (ch === '"') q = false;
+        else cell += ch;
+      } else if (ch === '"') q = true;
+      else if (ch === ',') { cur.push(cell); cell = ''; }
+      else if (ch === '\n') { cur.push(cell); rows.push(cur); cur = []; cell = ''; }
+      else if (ch !== '\r') cell += ch;
+    }
+    if (cell || cur.length) { cur.push(cell); rows.push(cur); }
+    return rows.filter(function (r) { return r.some(function (c) { return String(c).trim(); }); });
+  }
+
+  function importRows(rows, name) {
+    if (!rows.length) return U.toast('مفيش روابط في الملف');
+    U.modal({
+      title: 'استيراد ' + rows.length + ' رابط',
+      body: '<p class="hint">هيتعمل صفحة جديدة بالروابط دي.</p><label class="field"><span>اسم الصفحة</span><input id="imp-name" value="' + esc(name || 'استيراد') + '"></label>',
+      actions: [{ label: 'استورد', cls: 'primary', action: async function (card) {
+        const title = $('#imp-name', card).value.trim() || 'استيراد';
+        const pos = DB.pagesOf(DB.S.wsId).length;
+        const page = await DB.insert('pages', { workspace_id: DB.S.wsId, title: title, icon: '📥', position: pos });
+        let n = 0;
+        for (const r of rows) {
+          if (!r.url || !/^https?:/i.test(r.url)) continue;
+          const row = await DB.addLink(page.id, { url: r.url, title: r.title || U.hostOf(r.url) });
+          if (r.group) {
+            let g = DB.groupsOf(page.id).find(function (x) { return x.name === r.group; });
+            if (!g) g = await DB.addGroup(page.id, { name: r.group, icon: '📁' });
+            await DB.setLinkGroup(row.id, g.id);
+          }
+          if (r.tags) for (const t of String(r.tags).split(/[,\s]+/).filter(Boolean)) await DB.addLinkTag(row.id, t);
+          n++;
+        }
+        DB.S.pageId = page.id;
+        U.render();
+        U.toast('اتستورد ' + n + ' رابط');
+      } }]
+    });
+  }
+
+  function importCsv(text, filename) {
+    const rows = parseCsv(text);
+    if (!rows.length) return U.toast('ملف CSV فاضي');
+    const header = rows[0].map(function (h) { return String(h).toLowerCase(); });
+    const hasHeader = header.some(function (h) { return /url|link|رابط|title|عنوان|name/.test(h); });
+    const idx = { url: -1, title: -1, group: -1, tags: -1, desc: -1 };
+    if (hasHeader) {
+      header.forEach(function (h, i) {
+        if (idx.url < 0 && /url|link|رابط/.test(h)) idx.url = i;
+        if (idx.title < 0 && /title|name|عنوان|اسم/.test(h)) idx.title = i;
+        if (idx.group < 0 && /group|folder|مجموعة|مجلد/.test(h)) idx.group = i;
+        if (idx.tags < 0 && /tag|وسم/.test(h)) idx.tags = i;
+        if (idx.desc < 0 && /desc|وصف/.test(h)) idx.desc = i;
+      });
+    }
+    const body = hasHeader ? rows.slice(1) : rows;
+    const out = [];
+    body.forEach(function (r) {
+      let url = idx.url >= 0 ? r[idx.url] : '';
+      if (!url) url = r.find(function (c) { return /^https?:\/\//i.test(String(c).trim()); }) || '';
+      url = String(url || '').trim();
+      if (!url) return;
+      if (!/^https?:/i.test(url)) url = 'https://' + url;
+      out.push({
+        url: url,
+        title: idx.title >= 0 ? String(r[idx.title] || '').trim() : '',
+        group: idx.group >= 0 ? String(r[idx.group] || '').trim() : '',
+        tags: idx.tags >= 0 ? String(r[idx.tags] || '').trim() : '',
+        desc: idx.desc >= 0 ? String(r[idx.desc] || '').trim() : ''
+      });
+    });
+    importRows(out, (filename || 'CSV').replace(/\.csv$/i, ''));
+  }
+
+  function importMarkdown(text, filename) {
+    const out = [];
+    let group = '';
+    String(text || '').split(/\r?\n/).forEach(function (line) {
+      const h = line.match(/^#{1,6}\s+(.*)$/);
+      if (h) { group = h[1].trim(); return; }
+      const md = line.match(/^\s*[-*+]\s*\[([^\]]+)\]\(([^)\s]+)\)/);
+      if (md) { out.push({ title: md[1], url: md[2], group: group }); return; }
+      const bare = line.match(/https?:\/\/[^\s)]+/);
+      if (bare) out.push({ title: '', url: bare[0], group: group });
+    });
+    importRows(out, (filename || 'Markdown').replace(/\.(md|markdown|txt)$/i, ''));
   }
 
   function pickFile(accept, cb) {
@@ -556,6 +752,8 @@
     linkDialog: linkDialog, groupDialog: groupDialog, pageDialog: pageDialog, workspaceDialog: workspaceDialog,
     tagsDialog: tagsDialog, groupPickDialog: groupPickDialog, shareDialog: shareDialog, shareLink: shareLink,
     dataDialog: dataDialog, exportHtml: exportHtml, importHtml: importHtml, importJson: importJson,
+    exportCsv: exportCsv, exportMarkdown: exportMarkdown, importCsv: importCsv, importMarkdown: importMarkdown,
+    pagePasswordDialog: pagePasswordDialog,
     renderTrash: renderTrash, renderStats: renderStats, showDuplicates: showDuplicates,
     copyText: copyText, download: download, trashWithUndo: trashWithUndo
   };
