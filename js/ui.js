@@ -115,15 +115,21 @@
       '</div>';
     m.classList.remove('hidden');
     card.querySelectorAll('button[data-a]').forEach(function (b) {
-      b.onclick = function () {
+      b.onclick = async function () {
         const idx = b.dataset.a;
         if (idx === 'cancel') return closeModal();
         const a = opts.actions[Number(idx)];
         if (!a) return;
-        if (a.action) {
-          const keep = a.action(card);
-          if (keep === false) return;
+        let keep;
+        try {
+          keep = a.action ? a.action(card) : undefined;
+          if (keep && typeof keep.then === 'function') keep = await keep;
+        } catch (e) {
+          console.error(e);
+          UI.toast('خطأ: ' + (e.message || e));
+          return;
         }
+        if (keep === false) return;
         closeModal();
       };
     });
