@@ -281,3 +281,70 @@ alter table public.pages replica identity full;
 alter table public.groups replica identity full;
 alter table public.widgets replica identity full;
 alter table public.workspaces replica identity full;
+
+-- ================= v2 additions =================
+-- per-page layout (columns / card shape)
+alter table public.pages add column if not exists layout jsonb not null default '{}'::jsonb;
+
+-- page password on shares (sha-256 hex of the visitor's password)
+alter table public.shares add column if not exists pass_hash text;
+
+-- extra widget kinds
+alter table public.widgets drop constraint if exists widgets_type_check;
+alter table public.widgets add constraint widgets_type_check check (type in (
+  'clock','weather','notes','tasks','rss',
+  'worldclock','countdown','pomodoro','habit','calculator','embed','search','gallery','currency'
+));
+
+-- shared read with optional password
+create or replace function public.get_shared_page(p_token text, p_pass text default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare s public.shares; res jsonb;
+begin
+  select * into s from public.shares where token = p_token limit 1;
+  if s.id is null then return jsonb_build_object('error','not_found'); end if;
+  if s.expires_at is not null and s.expires_at < now() then return jsonb_build_object('error','expired'); end if;
+  if s.pass_hash is not null and coalesce(p_pass,'') <> s.pass_hash then
+    return jsonb_build_object('error','password_required');
+  end if;
+  update public.shares set view_count = view_count + 1 where id = s.id;
+  select jsonb_build_object(
+    'mode', s.mode,
+    'allow_copy', s.allow_copy,
+    'page', (select to_jsonb(p) - 'user_id' from public.pages p where p.id = s.page_id),
+    'links', coalesce((select jsonb_agg(to_jsonb(l) - 'user_id' order by l.position)
+                       from public.links l where l.page_id = s.page_id and not l.is_deleted), '[]'::jsonb),
+    'groups', coalesce((select jsonb_agg(to_jsonb(g) - 'user_id' order by g.position)
+                        from public.groups g where g.page_id = s.page_id), '[]'::jsonb),
+    'group_links', coalesce((select jsonb_agg(to_jsonb(gl))
+                        from public.group_links gl join public.groups g on g.id = gl.group_id
+                        where g.page_id = s.page_id), '[]'::jsonb),
+    'widgets', coalesce((select jsonb_agg(to_jsonb(w) - 'user_id' order by w.position)
+                        from public.widgets w where w.page_id = s.page_id), '[]'::jsonb)
+  ) into res;
+  return res;
+end $$;
+grant execute on function public.get_shared_page(text, text) to anon, authenticated;
+
+-- public pages directory
+create or replace function public.list_public_pages(p_limit int default 60)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare res jsonb;
+begin
+  select coalesce(jsonb_agg(row_to_json(x)::jsonb), '[]'::jsonb) into res from (
+    select s.token,
+           coalesce(p.title,'صفحة') as title,
+           coalesce((select count(*) from public.links l where l.page_id = s.page_id and not l.is_deleted),0) as link_count,
+           coalesce(pr.display_name, split_part(coalesce(pr.email,''),'@',1)) as owner
+    from public.shares s
+    join public.pages p on p.id = s.page_id
+    left join public.profiles pr on pr.id = s.user_id
+    where s.mode = 'public'
+      and s.pass_hash is null
+      and (s.expires_at is null or s.expires_at > now())
+    order by s.created_at desc
+    limit greatest(1, least(p_limit, 200))
+  ) x;
+  return res;
+end $$;
+grant execute on function public.list_public_pages(int) to anon, authenticated;
