@@ -1,6 +1,6 @@
 /* Linkboard service worker — network-first with offline fallback */
-const CACHE = 'lb-v2';
-const ASSETS = ['./', './index.html', './css/app.css', './js/config.js', './js/db.js', './js/ui.js', './js/widgets.js', './js/features.js', './js/main.js', './assets/icon.svg', './manifest.webmanifest'];
+const CACHE = 'lb-v3';
+const ASSETS = ['./', './index.html', './css/app.css', './js/config.js', './js/db.js', './js/ui.js', './js/widgets.js', './js/features.js', './js/v2.js', './js/main.js', './assets/icon.svg', './manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
