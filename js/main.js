@@ -248,40 +248,12 @@
   }
 
   /* ---------------- background picker ---------------- */
-  const BGS = [
-    { name: 'افتراضي', css: '' },
-    { name: 'زيتي هادي', css: 'linear-gradient(150deg,#0f2e2b,#0a1a19)' },
-    { name: 'رمادي دخاني', css: 'linear-gradient(150deg,#1b2126,#0e1215)' },
-    { name: 'بحري', css: 'linear-gradient(150deg,#0b2a3f,#071722)' },
-    { name: 'نهار', css: 'linear-gradient(150deg,#eef4f3,#f7f8f9)' },
-    { name: 'رملي', css: 'linear-gradient(150deg,#f6f1e9,#efe7db)' }
-  ];
-
   function backgroundDialog() {
     const p = DB.currentPage();
     if (!p) return;
-    const cur = (p.background && p.background.css) || '';
-    U.modal({
-      icon: 'image',
-      title: 'خلفية الصفحة',
-      body: '<div class="swatches">' + BGS.map(function (b, i) {
-        return '<button class="swatch' + (cur === b.css ? ' on' : '') + '" data-i="' + i + '" title="' + b.name + '" style="background:' + (b.css || 'var(--surface-2)') + '"></button>';
-      }).join('') + '</div>' +
-        '<label class="field" style="margin-top:16px"><span>أو CSS مخصص</span><input id="bg-css" dir="ltr" placeholder="linear-gradient(…)" value="' + U.esc(cur) + '"></label>' +
-        '<p class="hint">أمثلة: linear-gradient(135deg,#0b1220,#1e293b) — أو url(https://…jpg) لتغيير الصورة.</p>',
-      actions: [{ label: 'حفظ', cls: 'primary', action: async function (card) {
-        const css = $('#bg-css', card).value.trim();
-        await DB.update('pages', p.id, { background: css ? { css: css } : {} });
-        U.render();
-      } }],
-      onOpen: function (card) {
-        card.querySelectorAll('.swatch').forEach(function (s) {
-          s.onclick = function () {
-            $('#bg-css', card).value = BGS[Number(s.dataset.i)].css;
-            card.querySelectorAll('.swatch').forEach(function (x) { x.classList.toggle('on', x === s); });
-          };
-        });
-      }
+    window.BGALLERY.open(p.background || {}, async function (bg) {
+      await DB.update('pages', p.id, { background: bg || {} });
+      U.render();
     });
   }
 

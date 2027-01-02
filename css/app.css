@@ -106,8 +106,8 @@ body{
   text-rendering:optimizeLegibility;
   overflow-x:hidden;
 }
-body.has-bg{background-image:var(--page-bg);background-size:cover;background-position:center;background-attachment:fixed}
-body.has-bg::before{content:"";position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 58%,transparent);backdrop-filter:blur(2px);z-index:0;pointer-events:none}
+body.has-bg{background-image:var(--page-bg);background-size:var(--page-bg-size,cover);background-position:center;background-attachment:fixed;background-repeat:var(--page-bg-repeat,no-repeat)}
+body.has-bg::before{content:"";position:fixed;inset:0;background:color-mix(in srgb,var(--bg) calc(100% - var(--page-bg-overlay,.45) * 100%),transparent);backdrop-filter:blur(var(--page-bg-blur,2px));z-index:0;pointer-events:none}
 h1,h2,h3,h4{font-family:var(--font-display);font-weight:600;line-height:var(--lh-tight);margin:0;letter-spacing:-.2px}
 p{margin:0}
 a{color:inherit;text-decoration:none}

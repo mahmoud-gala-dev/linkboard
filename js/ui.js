@@ -123,11 +123,11 @@
     if (cs) cs.value = cardScale;
     if (fs) fs.value = fontScale;
     const bg = p && p.background ? p.background : {};
-    document.body.classList.remove('has-bg');
-    document.body.style.removeProperty('--page-bg');
-    if (bg && bg.css) {
-      document.body.style.setProperty('--page-bg', bg.css);
-      document.body.classList.add('has-bg');
+    if (window.BGALLERY) { window.BGALLERY.apply(bg); }
+    else {
+      document.body.classList.remove('has-bg');
+      document.body.style.removeProperty('--page-bg');
+      if (bg && bg.css) { document.body.style.setProperty('--page-bg', bg.css); document.body.classList.add('has-bg'); }
     }
   }
 
