@@ -1,8 +1,14 @@
 /* Linkboard service worker — network-first with offline fallback.
    Fetches bypass the HTTP cache (cache: 'reload') so a deploy reaches open
    tabs on the next load instead of waiting out GitHub Pages' max-age. */
-const CACHE = 'lb-v4';
-const ASSETS = ['./', './index.html', './css/app.css', './js/config.js', './js/db.js', './js/ui.js', './js/widgets.js', './js/features.js', './js/v2.js', './js/main.js', './js/v3core.js', './assets/icon.svg', './manifest.webmanifest'];
+const CACHE = 'lb-v5';
+const ASSETS = [
+  './', './index.html', './manifest.webmanifest', './assets/icon.svg',
+  './css/app.css', './css/refresh.css', './css/devtools.css', './css/iconlib.css', './css/bgallery.css',
+  './js/config.js', './js/icons.js', './js/db.js', './js/ui.js', './js/widgets.js', './js/features.js',
+  './js/demo.js', './js/v2.js', './js/bgallery.js', './js/main.js', './js/v3core.js',
+  './js/iconlib.js', './js/devtools.js', './js/devtools2.js', './js/accounts.js', './js/polish.js'
+];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
