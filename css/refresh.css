@@ -1,0 +1,168 @@
+/* Linkboard — visual refresh (v3.1)
+   Layered on top of app.css: one calm surface, aligned grids, tighter cards,
+   clear states. No markup assumptions beyond the existing class names. */
+
+/* ---------- 1. Tokens ---------- */
+:root{
+  --bg:#F5F7F8;
+  --surface:#FFFFFF;
+  --surface-2:#F6F8F9;
+  --surface-3:#EDF1F3;
+  --line:#E3E8EB;
+  --line-strong:#CBD4D9;
+  --text:#0E1317;
+  --text-2:#39434B;
+  --muted:#5B666F;          /* AA on --bg and on white */
+  --accent:#0E9384;
+  --accent-hover:#0B7F72;
+  --accent-soft:rgba(14,147,132,.09);
+  --accent-line:rgba(14,147,132,.28);
+  --card-bg:#FFFFFF;
+  --card-bg-hover:#FFFFFF;
+  --shadow-xs:0 1px 2px rgba(16,24,40,.05);
+  --shadow-sm:0 1px 3px rgba(16,24,40,.07), 0 1px 2px rgba(16,24,40,.04);
+  --shadow-md:0 10px 26px -14px rgba(16,24,40,.28), 0 2px 6px rgba(16,24,40,.05);
+  --r:12px; --r-lg:16px;
+}
+html[data-theme="dark"]{
+  --bg:#0A0E12;
+  --surface:#10161C;
+  --surface-2:#151D25;
+  --surface-3:#1B242E;
+  --line:#222C36;
+  --line-strong:#33414D;
+  --text:#E9EEF2;
+  --text-2:#C2CBD3;
+  --muted:#93A0AC;          /* AA on dark bg */
+  --card-bg:#121A21;
+  --card-bg-hover:#16202A;
+}
+
+/* ---------- 2. Chrome ---------- */
+.topbar{
+  border-bottom:1px solid var(--line);
+  background:color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter:saturate(1.4) blur(10px);
+}
+.topbar .icon-btn{color:var(--text-2)}
+.topbar .icon-btn:hover{background:var(--surface-3);color:var(--text)}
+.search input{border:1px solid var(--line);background:var(--surface-2);border-radius:10px}
+.search input:focus{border-color:var(--accent-line);background:var(--surface);box-shadow:0 0 0 3px var(--accent-soft)}
+.seg{border:1px solid var(--line);background:var(--surface-2);border-radius:10px;padding:2px}
+.seg .icon-btn{border-radius:8px}
+.seg .icon-btn.active{background:var(--surface);color:var(--accent);box-shadow:var(--shadow-xs)}
+
+/* sidebar */
+.side{background:var(--surface);border-inline-end:1px solid var(--line)}
+.side-head span{font-size:10.5px;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);font-weight:700}
+.side-tags{padding-top:10px;margin-top:10px;border-top:1px solid var(--line)}
+.side-btn{color:var(--text-2);border-radius:10px;transition:background var(--t-fast) var(--ease),color var(--t-fast) var(--ease)}
+.side-btn:hover{background:var(--surface-2);color:var(--text)}
+.side-btn.active{background:var(--accent-soft);color:var(--accent);font-weight:700}
+.page-item{border-radius:10px;transition:background var(--t-fast) var(--ease)}
+.page-item:hover{background:var(--surface-2)}
+.page-item.active{background:var(--accent-soft);color:var(--accent);font-weight:700}
+.page-item.active::before{content:"";position:absolute;inset-inline-start:0;top:6px;bottom:6px;width:3px;border-radius:3px;background:var(--accent)}
+.page-item{position:relative}
+
+/* ---------- 3. Page head ---------- */
+.page-head{align-items:center;padding:22px 0 14px;gap:12px}
+.ph-icon{width:40px;height:40px;border-radius:12px;background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent)}
+.page-head h1{font-size:clamp(19px,1.8vw,23px);letter-spacing:-.4px}
+.page-head .sub{font-size:11.5px;color:var(--muted)}
+.ph-actions{gap:6px}
+.ph-actions .btn{height:34px;border-radius:10px}
+
+/* ---------- 4. Groups: no nested boxes, aligned columns ---------- */
+.group{
+  border:0;background:transparent;box-shadow:none;border-radius:0;
+  padding:0;margin:0 0 var(--s5);
+}
+.group.drag-over{box-shadow:none;background:var(--accent-soft);border-radius:var(--r-lg);outline:2px dashed var(--accent-line);outline-offset:6px}
+.group-head{
+  gap:8px;margin:0 0 10px;padding:0 0 8px;
+  border-bottom:1px solid var(--line);
+}
+.group-head h3{font-size:var(--fs-14);letter-spacing:-.1px}
+.group-ic{width:26px;height:26px;border-radius:8px;background:var(--accent-soft);color:var(--accent)}
+.group-ic .ic{width:15px;height:15px}
+.group-head .count{background:transparent;border:0;padding:0;color:var(--muted);font-size:11px}
+.group-head .count::after{content:" رابط"}
+.group-head .group-actions{opacity:0;transition:opacity var(--t-fast) var(--ease)}
+.group:hover .group-head .group-actions,.group:focus-within .group-head .group-actions{opacity:1}
+.group-actions .btn{height:28px;padding:0 9px;border-radius:8px;font-size:11.5px;background:var(--surface);border:1px solid var(--line)}
+
+/* ---------- 5. Cards ---------- */
+.lb-grid{gap:calc(10px * var(--card-scale))}
+.card{
+  min-height:calc(112px * var(--card-scale));
+  padding:calc(12px * var(--card-scale)) calc(13px * var(--card-scale));
+  border-radius:12px;border:1px solid var(--line);
+  background:var(--card-bg);box-shadow:var(--shadow-xs);
+}
+.card:hover{border-color:var(--accent-line);box-shadow:var(--shadow-md);transform:translateY(-2px)}
+.card:active{transform:translateY(0) scale(.997)}
+.card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.card .fav{width:calc(32px * var(--card-scale));height:calc(32px * var(--card-scale));border-radius:9px;background:var(--surface-2)}
+.card .title{font-weight:600;font-size:calc(13px * var(--font-scale));line-height:1.5}
+.card:hover .title{color:var(--accent)}
+.card .desc{font-size:calc(11.5px * var(--font-scale));color:var(--muted);line-height:1.55}
+.card .host{font-size:calc(10.5px * var(--font-scale));color:var(--muted);opacity:.9}
+.card .status{width:6px;height:6px;box-shadow:none}
+.card .click-count{font-size:10px;color:var(--muted);background:var(--surface-2);border-radius:var(--r-full);padding:1px 6px}
+.card .card-meta{gap:5px}
+.card .card-more{opacity:0}
+.card:hover .card-more,.card:focus-within .card-more{opacity:1}
+@media (hover:none){.card .card-more{opacity:1}.group-head .group-actions{opacity:1}}
+.tag{background:var(--surface-2);color:var(--text-2);border:1px solid var(--line);font-weight:600}
+
+/* empty + loading states */
+.empty{padding:26px 18px;border:1px dashed var(--line-strong);border-radius:var(--r-lg);background:var(--surface-2);text-align:center}
+.empty.compact{padding:16px;background:transparent;border-style:dashed}
+.empty .hint{color:var(--muted);margin:0}
+.skeleton{position:relative;overflow:hidden;background:var(--surface-2);border-radius:10px;color:transparent!important}
+.skeleton::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,color-mix(in srgb, var(--surface) 70%, transparent),transparent);animation:lb-shimmer 1.2s infinite}
+@keyframes lb-shimmer{100%{transform:translateX(100%)}}
+
+/* ---------- 6. Widgets: distinct from link cards ---------- */
+.widgets{gap:var(--s3)}
+.widget{
+  background:var(--surface);
+  border:1px solid var(--line);border-radius:14px;
+  box-shadow:var(--shadow-xs);
+  padding:13px 14px;
+}
+.widget h4{font-size:11.5px;letter-spacing:.2px;color:var(--muted);font-weight:700}
+.widget h4 .ic{color:var(--accent)}
+.widget .big{font-size:calc(var(--fs-24));letter-spacing:-.6px}
+.widget:hover{border-color:var(--line-strong)}
+
+/* ---------- 7. Buttons / inputs ---------- */
+.btn{border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--text-2);font-weight:600;transition:all var(--t-fast) var(--ease)}
+.btn:hover{background:var(--surface-2);color:var(--text);border-color:var(--line-strong)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 1px 2px rgba(14,147,132,.28)}
+.btn.primary:hover{background:var(--accent-hover);border-color:var(--accent-hover);color:#fff}
+.btn:focus-visible,.icon-btn:focus-visible,.side-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.field input,.field textarea,.field select{border-radius:10px;border:1px solid var(--line);background:var(--surface-2)}
+.field input:focus,.field textarea:focus,.field select:focus{border-color:var(--accent-line);background:var(--surface);box-shadow:0 0 0 3px var(--accent-soft)}
+.modal-card{border-radius:18px;box-shadow:var(--shadow-lg);border:1px solid var(--line)}
+.toast{border-radius:12px;box-shadow:var(--shadow-md)}
+
+/* ---------- 8. Motion respect ---------- */
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
+  .card:hover{transform:none}
+}
+
+/* ---------- 9. Sidebar section labels ---------- */
+#side-tags:not(:empty){position:relative;padding-top:22px}
+#side-tags:not(:empty)::before{
+  content:"الوسوم";position:absolute;top:8px;inset-inline-start:4px;
+  font-size:10.5px;letter-spacing:.6px;text-transform:uppercase;
+  color:var(--muted);font-weight:700;
+}
+.polish-more{width:34px;height:34px;padding:0;display:grid;place-items:center}
+
+/* hidden buttons must stay hidden (module CSS sets display on .btn) */
+[hidden]{display:none!important}
+#side-tags:not(:empty){margin-top:14px}
