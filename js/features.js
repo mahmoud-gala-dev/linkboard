@@ -132,7 +132,7 @@
       '<label class="field"><span>العنوان</span><input id="f-title" placeholder="اسم الرابط" value="' + esc(cur.title || '') + '"></label>' +
       '<label class="field"><span>وصف (اختياري)</span><textarea id="f-desc" rows="2">' + esc(cur.description || '') + '</textarea></label>' +
       '<div class="row2">' +
-      '<label class="field"><span>أيقونة (إيموجي)</span><input id="f-icon" placeholder="🔗" maxlength="4" value="' + esc(cur.icon && !/^https?:/.test(cur.icon) ? cur.icon : '') + '"></label>' +
+      '<label class="field"><span>الأيقونة</span><div class="icon-pick"><button type="button" class="btn" id="f-icon-btn"><span class="icon-pick-prev" id="f-icon-prev"></span><span>اختر أيقونة</span></button><input type="hidden" id="f-icon" value="' + esc(cur.icon || '') + '"></div></label>' +
       '<label class="field"><span>المجموعة</span><select id="f-group"><option value="">بدون</option>' +
       groups.map(function (g) { return '<option value="' + g.id + '"' + (g.id === curGroup ? ' selected' : '') + '>' + esc(g.name) + '</option>'; }).join('') +
       '</select></label></div>' +
@@ -161,6 +161,18 @@
           }
           if (url.value.trim() && !/^https?:\/\//i.test(url.value.trim())) url.value = 'https://' + url.value.trim();
         });
+        const iconPrev = $('#f-icon-prev', card), iconInput = $('#f-icon', card);
+        const paintIcon = function () {
+          const v = iconInput.value;
+          if (v && window.ICONLIB) {
+            const lib = window.ICONLIB.render(v);
+            iconPrev.innerHTML = lib || (/^https?:|^data:/.test(v) ? '<img src="' + U.esc(v) + '" alt="">' : U.esc(v));
+          } else iconPrev.innerHTML = '<span class="muted-dot">•</span>';
+        };
+        paintIcon();
+        $('#f-icon-btn', card).onclick = function () {
+          window.ICONLIB.open({ value: iconInput.value, onPick: function (v) { iconInput.value = v; paintIcon(); } });
+        };
         setTimeout(function () { url.focus(); }, 40);
         if (!isEdit && !url.value) {
           try {
@@ -263,12 +275,24 @@
       title: isEdit ? 'تعديل المجموعة' : 'مجموعة جديدة',
       body: '<div class="form-grid">' +
         '<label class="field"><span>الاسم</span><input id="g-name" value="' + esc(cur.name || '') + '"></label>' +
-        '<div class="row2"><label class="field"><span>إيموجي</span><input id="g-icon" maxlength="4" value="' + esc(cur.icon || '📁') + '"></label>' +
+        '<div class="row2"><label class="field"><span>الأيقونة</span><div class="icon-pick"><button type="button" class="btn" id="g-icon-btn"><span class="icon-pick-prev" id="g-icon-prev"></span><span>اختر أيقونة</span></button><input type="hidden" id="g-icon" value="' + esc(cur.icon || '') + '"></div></label>' +
         '<label class="field"><span>فتح الروابط</span><select id="g-mode"><option value="tabs"' + (cur.open_mode === 'window' ? '' : ' selected') + '>تابات منفصلة</option><option value="window"' + (cur.open_mode === 'window' ? ' selected' : '') + '>نافذة واحدة</option></select></label></div></div>',
+      onOpen: function (card) {
+        const iconInput = $('#g-icon', card), iconPrev = $('#g-icon-prev', card);
+        const paintIcon = function () {
+          const v = iconInput.value;
+          iconPrev.innerHTML = v && window.ICONLIB ? (window.ICONLIB.render(v) || (/^https?:|^data:/.test(v) ? '<img src="' + U.esc(v) + '" alt="">' : U.esc(v))) : '<span class="muted-dot">•</span>';
+        };
+        paintIcon();
+        $('#g-icon-btn', card).onclick = function () {
+          window.ICONLIB.open({ value: iconInput.value, onPick: function (v) { iconInput.value = v; paintIcon(); } });
+        };
+      },
       actions: [{ label: 'حفظ', cls: 'primary', action: async function (card) {
         const name = $('#g-name', card).value.trim();
         if (!name) { U.toast('اكتب اسم'); return false; }
         const data = { name: name, icon: $('#g-icon', card).value.trim() || '📁', open_mode: $('#g-mode', card).value };
+        void 0;
         if (isEdit) await DB.update('groups', group.id, data);
         else await DB.addGroup(DB.S.pageId, data);
         U.render();

@@ -233,6 +233,10 @@
 
   /* ---------- card ---------- */
   function iconHtml(link) {
+    if (link.icon && window.ICONLIB) {
+      const lib = window.ICONLIB.render(link.icon);
+      if (lib) return lib;
+    }
     if (link.icon && /^https?:|^data:/.test(link.icon)) return '<img src="' + esc(link.icon) + '" alt="" loading="lazy" decoding="async" onerror="this.remove()">';
     if (link.icon && window.emojiToIcon && window.emojiToIcon(link.icon)) return I(window.emojiToIcon(link.icon));
     if (link.icon) return '<span>' + esc(link.icon) + '</span>';
@@ -277,6 +281,7 @@
 
   /* ---------- sidebar ---------- */
   function pageIconHtml(p) {
+    if (p.icon && window.ICONLIB) { const lib = window.ICONLIB.render(p.icon); if (lib) return lib; }
     const mapped = window.emojiToIcon ? window.emojiToIcon(p.icon) : null;
     if (mapped) return I(mapped);
     return '<span style="font-size:14px;line-height:1">' + esc(p.icon || '📄') + '</span>';
