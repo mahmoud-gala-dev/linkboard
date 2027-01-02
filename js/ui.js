@@ -31,9 +31,51 @@
     return String(u || '').trim().toLowerCase()
       .replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/+$/, '').replace(/#.*$/, '');
   }
-  function faviconUrl(url) {
+  /* ---------- favicons: google -> duckduckgo -> site /favicon.ico -> letter ---------- */
+  const FAV_KEY = 'lb-fav-cache-v1';
+  let FAV = {};
+  try { FAV = JSON.parse(localStorage.getItem(FAV_KEY) || '{}') || {}; } catch (e) { FAV = {}; }
+  let favTimer = null;
+  function favSave() {
+    clearTimeout(favTimer);
+    favTimer = setTimeout(function () { try { localStorage.setItem(FAV_KEY, JSON.stringify(FAV)); } catch (e) {} }, 400);
+  }
+  function favCandidates(url) {
     const h = hostOf(url);
-    return h ? 'https://www.google.com/s2/favicons?domain=' + encodeURIComponent(h) + '&sz=64' : '';
+    if (!h) return [];
+    return [
+      'https://www.google.com/s2/favicons?domain=' + encodeURIComponent(h) + '&sz=64',
+      'https://icons.duckduckgo.com/ip3/' + h + '.ico',
+      'https://' + h + '/favicon.ico'
+    ];
+  }
+  function faviconUrl(url) {
+    const h = hostOf(url), c = favCandidates(url);
+    if (h && FAV[h] && FAV[h] !== 'letter') return FAV[h];
+    return c[0] || '';
+  }
+  window.__lbFav = {
+    ok: function (img) { const h = img.dataset.h; if (h && img.src) { FAV[h] = img.src; favSave(); } },
+    fail: function (img) {
+      if (!img || !img.isConnected) return;
+      const list = (img.dataset.fb || '').split('|').filter(Boolean);
+      const i = (+img.dataset.fi || 0) + 1;
+      if (i < list.length) { img.dataset.fi = i; img.src = list[i]; return; }
+      const h = img.dataset.h;
+      if (h) { FAV[h] = 'letter'; favSave(); }
+      const box = img.parentNode;
+      if (!box) return;
+      box.textContent = img.dataset.letter || '?';
+      box.classList.add('fav-letter');
+    }
+  };
+  function favImg(url, letter) {
+    const h = hostOf(url), cands = favCandidates(url);
+    if (!h || !cands.length) return '<span class="fav-letter">' + esc(letter) + '</span>';
+    if (FAV[h] === 'letter') return '<span class="fav-letter">' + esc(letter) + '</span>';
+    const first = (FAV[h] && FAV[h] !== 'letter') ? FAV[h] : cands[0];
+    const rest = cands.filter(function (c) { return c !== first; });
+    return '<img src="' + esc(first) + '" alt="" loading="lazy" decoding="async" data-h="' + esc(h) + '" data-letter="' + esc(letter) + '" data-fi="0" data-fb="' + esc(rest.join('|')) + '" onload="__lbFav.ok(this)" onerror="__lbFav.fail(this)">';
   }
 
   const settings = {
@@ -191,12 +233,11 @@
 
   /* ---------- card ---------- */
   function iconHtml(link) {
-    if (link.icon && /^https?:|^data:/.test(link.icon)) return '<img src="' + esc(link.icon) + '" alt="" loading="lazy" onerror="this.parentNode.textContent=\'' + esc((link.title || hostOf(link.url) || '?').trim().charAt(0)) + '\'">';
+    if (link.icon && /^https?:|^data:/.test(link.icon)) return '<img src="' + esc(link.icon) + '" alt="" loading="lazy" decoding="async" onerror="this.remove()">';
     if (link.icon && window.emojiToIcon && window.emojiToIcon(link.icon)) return I(window.emojiToIcon(link.icon));
     if (link.icon) return '<span>' + esc(link.icon) + '</span>';
-    const fav = faviconUrl(link.url);
-    const letter = esc((link.title || hostOf(link.url) || '?').trim().charAt(0));
-    return '<img src="' + esc(fav) + '" alt="" loading="lazy" onerror="this.parentNode.textContent=\'' + letter + '\'">';
+    const letter = (link.title || hostOf(link.url) || '?').trim().charAt(0);
+    return favImg(link.url, letter);
   }
 
   function statusTitle(s) {

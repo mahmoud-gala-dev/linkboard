@@ -345,7 +345,7 @@
       const host = function (u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
       const card = function (l) {
         return '<a class="card" href="' + U.esc(l.url) + '" target="_blank" rel="noopener">' +
-          '<div class="card-top"><div class="fav"><img src="https://www.google.com/s2/favicons?domain=' + encodeURIComponent(host(l.url)) + '&sz=64" alt="" loading="lazy"></div></div>' +
+          '<div class="card-top"><div class="fav">' + U.iconHtml(l) + '</div></div>' +
           '<div class="card-body"><div class="title">' + U.esc(l.title) + '</div>' +
           (l.description ? '<div class="desc">' + U.esc(l.description) + '</div>' : '') + '</div>' +
           '<div class="host">' + I('globe', 'sm') + U.esc(host(l.url)) + '</div></a>';
