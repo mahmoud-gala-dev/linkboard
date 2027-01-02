@@ -43,15 +43,33 @@
     $('#shell').classList.add('hidden');
   }
 
+  /* ---------------- service worker: keep open tabs on the latest deploy ---------------- */
+  function setupSW() {
+    var hadController = !!navigator.serviceWorker.controller;
+    var reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      /* a newer worker took over: reload once so an open tab shows the new build */
+      if (!hadController || reloading) return;
+      reloading = true;
+      location.reload();
+    });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+      var check = function () { reg.update().catch(function () {}); };
+      check();
+      setInterval(check, 30 * 60 * 1000);
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') check();
+      });
+    }).catch(function () {});
+  }
+
   function startApp() {
     $('#auth').classList.add('hidden');
     $('#shell').classList.remove('hidden');
     if (!isDemo) DB.startRealtime();
     DB.onChange(scheduleRender);
     U.render();
-    if (!isDemo && navigator.serviceWorker && location.protocol === 'https:') {
-      navigator.serviceWorker.register('sw.js').catch(function () {});
-    }
+    if (!isDemo && navigator.serviceWorker && location.protocol === 'https:') setupSW();
     if (!isDemo) handleShareTarget();
     window.addEventListener('hashchange', function () {
       if (/^#\/s\//.test(location.hash)) renderShare(location.hash.replace(/^#\/s\//, '').split('?')[0]);

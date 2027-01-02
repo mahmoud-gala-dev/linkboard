@@ -60,5 +60,7 @@
   }
 
   LB3.hook(function () { setTimeout(after, 0); });
-  if (document.readyState !== 'loading') setTimeout(after, 600);
+  /* the first render can happen before this file loads, so run once on our own too */
+  document.addEventListener('DOMContentLoaded', function () { setTimeout(after, 0); });
+  [300, 1200].forEach(function (ms) { setTimeout(after, ms); });
 })();

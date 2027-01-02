@@ -480,15 +480,21 @@
   }
 
   /* ---------------- widget dialog ---------------- */
-  const TYPES = [
+  const BASE_TYPES = [
     ['clock', 'ساعة رقمية'], ['worldclock', 'ساعات العالم'], ['countdown', 'عدّاد تنازلي'],
     ['pomodoro', 'بومودورو'], ['habit', 'تتبّع العادات'], ['calculator', 'آلة حاسبة'],
     ['search', 'بحث سريع'], ['embed', 'تضمين صفحة/فيديو'], ['gallery', 'معرض صور'],
     ['currency', 'محوّل عملات'], ['weather', 'الطقس'], ['notes', 'ملاحظات'],
     ['tasks', 'مهام'], ['rss', 'RSS']
-  ].concat(window.DEVTOOLS ? window.DEVTOOLS.list() : []);
+  ];
+  /* read the dev/accounts modules at dialog time: they load after this file */
+  function widgetTypes() {
+    var extra = window.DEVTOOLS ? window.DEVTOOLS.list() : [];
+    return BASE_TYPES.concat(extra);
+  }
 
   function widgetDialog(w) {
+    const TYPES = widgetTypes();
     const isEdit = !!w;
     const cur = w || { type: 'clock', config: {} };
     const curKind = kindOf(cur);
