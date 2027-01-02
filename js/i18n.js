@@ -552,7 +552,20 @@
     "مواقع صور · Wallpaper sites": "Wallpaper sites",
     "بتفتح في تاب جديد · opens in a new tab": "opens in a new tab",
     "المصدر: Unsplash — مجاني وبدون مفاتيح API.": "Source: Unsplash, free and with no API keys.",
-    "مفيش صورة بالبحث ده · No photos match that search": "No photos match that search"
+    "مفيش صورة بالبحث ده · No photos match that search": "No photos match that search",
+    "تصفير": "Reset",
+    "مفيش مهام — أضف واحدة تحت": "No tasks yet — add one below",
+    "نسخة التطبيق": "App version",
+    "فحص التحديثات": "Check for updates",
+    "بيفحص…": "Checking…",
+    "إنت على آخر نسخة": "You are on the latest version",
+    "فيه نسخة جديدة متاحة — اضغط للتحديث": "A new version is available — tap to update",
+    "تحديث": "Update",
+    "إخفاء": "Dismiss",
+    "حدد التاريخ من التعديل": "Pick a date from edit",
+    "أضف عادة من التعديل": "Add a habit from edit",
+    "أضف روابط صور من التعديل": "Add image links from edit",
+    "بيحمّل…": "Loading…"
   };
 
   /* composed strings (counts, joiners) */

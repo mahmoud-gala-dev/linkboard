@@ -4,9 +4,21 @@
   const I = function (n, cls) { return window.ICON(n, cls); };
 
   let renderTimer = null;
-  function scheduleRender() {
+  let renderReason = '';
+  /* A widgets-only change (ticking a task, typing in a note) must not rebuild the
+     board: it patches the widget that changed and leaves the rest of the page,
+     the grid and every other widget's DOM exactly as it is. */
+  function scheduleRender(what) {
     clearTimeout(renderTimer);
-    renderTimer = setTimeout(function () { U.render(); }, 60);
+    renderReason = what || '';
+    renderTimer = setTimeout(function () {
+      const w = renderReason;
+      if ((w === 'widgets' || w === 'realtime:widgets') && window.Widgets) {
+        window.Widgets.renderWidgets();
+        return;
+      }
+      U.render();
+    }, 60);
   }
 
   const isDemo = /(?:^|[?&])demo=1(?:&|$)/.test(location.search);
@@ -63,22 +75,67 @@
     }).catch(function () {});
   }
 
-  /* ---------------- build check: never stay on a stale cached page ---------------- */
-  function checkBuild() {
-    var meta = document.querySelector('meta[name="lb-build"]');
-    var local = meta ? meta.getAttribute('content') : '';
-    if (!local || !window.fetch) return;
+  /* ---------------- build check: never stay on a stale cached page ----------------
+     A newer build on the server shows a small bar at the bottom instead of
+     reloading under the user's hands: they click it when they are ready, and
+     the page comes back on the new build (cache-busted with ?b=<build>). */
+  var BUILD = (function () {
+    var m = document.querySelector('meta[name="lb-build"]');
+    return m ? m.getAttribute('content') : '';
+  })();
+  var updateRemote = '';
+  var updateDismissed = '';
+
+  function tr(s) { return (window.LB3 && window.LB3.t) ? window.LB3.t(s) : s; }
+
+  function showUpdateBar(remote) {
+    updateRemote = remote;
+    var bar = document.getElementById('lb-update');
+    if (!bar) return;
+    var msg = document.getElementById('lb-update-msg');
+    if (msg) msg.textContent = tr('فيه نسخة جديدة متاحة — اضغط للتحديث') + ' · ' + remote;
+    var go = document.getElementById('lb-update-go');
+    if (go) go.textContent = tr('تحديث');
+    bar.classList.add('on');
+  }
+
+  function hideUpdateBar() { var bar = document.getElementById('lb-update'); if (bar) bar.classList.remove('on'); }
+
+  function goUpdate() {
+    var u = new URL(location.href);
+    if (updateRemote) u.searchParams.set('b', updateRemote);
+    location.replace(u.toString());
+  }
+
+  function checkBuild(manual) {
+    if (!BUILD || !window.fetch) return;
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) {
         var remote = j && j.build;
-        if (!remote || remote === local) return;
-        var u = new URL(location.href);
-        if (u.searchParams.get('b') === remote) return; /* already on the fresh copy */
-        u.searchParams.set('b', remote);
-        location.replace(u.toString());
+        if (!remote) return;
+        if (remote !== BUILD) {
+          if (!manual && updateDismissed === remote) return;
+          showUpdateBar(remote);
+        } else {
+          hideUpdateBar();
+          if (manual && U.toast) U.toast(tr('إنت على آخر نسخة') + ' · ' + BUILD);
+        }
       })
       .catch(function () {});
+  }
+
+  function wireUpdateBar() {
+    var go = document.getElementById('lb-update-go');
+    var x = document.getElementById('lb-update-x');
+    if (go) go.onclick = goUpdate;
+    if (x) x.onclick = function () { updateDismissed = updateRemote; hideUpdateBar(); };
+    window.LB_UPDATE = { check: checkBuild, build: BUILD };
+    checkBuild();
+    setInterval(function () { checkBuild(); }, 5 * 60 * 1000);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') checkBuild();
+    });
   }
 
   function startApp() {
@@ -284,10 +341,7 @@
   }
 
   try {
-    checkBuild();
-    document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState === 'visible') checkBuild();
-    });
+    wireUpdateBar();
   } catch (e) {}
 
   /* ---------------- background picker ---------------- */

@@ -3,6 +3,25 @@
 (function () {
   const U = window.UI, esc = U.esc, $ = U.$;
   const I = function (n, cls) { return window.ICON(n, cls); };
+  /* UI language: ar is the source, LB3.t() maps it to the active language. */
+  const T = function (s) { return (window.LB3 && window.LB3.t) ? window.LB3.t(s) : s; };
+  function freshWidget(w) {
+    return (DB.S.widgets || []).find(function (x) { return x.id === w.id; }) || w;
+  }
+  /* one checkbox = one row update: save the row, restyle that row, no re-render */
+  function wireTaskRow(li, w, node) {
+    const cb = li.querySelector('input');
+    if (!cb) return;
+    cb.onchange = function () {
+      const i = Number(li.dataset.i);
+      const fresh = freshWidget(w);
+      const items = ((fresh.config || {}).items || []).slice();
+      if (!items[i]) return;
+      items[i] = Object.assign({}, items[i], { done: cb.checked });
+      DB.update('widgets', w.id, { config: Object.assign({}, fresh.config, { items: items }) });
+      li.classList.toggle('done', cb.checked);
+    };
+  }
 
   const PROXIES = [
     function (u) { return 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u); },
@@ -84,26 +103,104 @@
   const timers = {};
   function clearTimer(id) { if (timers[id]) { clearInterval(timers[id]); delete timers[id]; } }
 
+  /* Widgets are rendered by reconciliation, not by replacing the whole grid.
+     A widget whose config did not change is left completely alone (no new DOM,
+     no re-fetch of weather/RSS, no restart of the checkbox animation), and a
+     widget whose config changed is patched in place when we know how to
+     (tasks list, notes) so the row you clicked keeps its node, its focus and
+     its exact geometry. */
+  function sigOf(w) {
+    try { return (w.type || '') + '|' + JSON.stringify(w.config || {}); } catch (e) { return (w.type || '') + '|' + Math.random(); }
+  }
+
+  function buildWidget(w) {
+    const node = document.createElement('section');
+    node.className = 'widget';
+    node.dataset.w = w.id;
+    node.dataset.sig = sigOf(w);
+    node.innerHTML = widgetInner(w);
+    node.oncontextmenu = function (e) {
+      e.preventDefault();
+      U.openMenu(e.clientX, e.clientY, [
+        { iconName: 'edit', label: 'تعديل الودجة', action: function () { widgetDialog(w); } },
+        { sep: true },
+        { iconName: 'trash', label: 'حذف الودجة', danger: true, action: async function () { clearTimer(w.id); await DB.remove('widgets', w.id); U.render(); } }
+      ]);
+    };
+    wire(w, node);
+    return node;
+  }
+
   function renderWidgets() {
     const box = $('#widgets');
     if (!box) return;
     if (DB.S.route !== 'page') { box.innerHTML = ''; Object.keys(timers).forEach(clearTimer); return; }
     const list = widgetsOfPage();
     Object.keys(timers).forEach(function (id) { if (!list.some(function (w) { return w.id === id; })) clearTimer(id); });
-    box.innerHTML = list.map(function (w) { return '<section class="widget" data-w="' + w.id + '">' + widgetInner(w) + '</section>'; }).join('');
-    list.forEach(function (w) {
-      const node = box.querySelector('[data-w="' + w.id + '"]');
-      if (!node) return;
-      node.oncontextmenu = function (e) {
-        e.preventDefault();
-        U.openMenu(e.clientX, e.clientY, [
-          { iconName: 'edit', label: 'تعديل الودجة', action: function () { widgetDialog(w); } },
-          { sep: true },
-          { iconName: 'trash', label: 'حذف الودجة', danger: true, action: async function () { clearTimer(w.id); await DB.remove('widgets', w.id); U.render(); } }
-        ]);
-      };
-      wire(w, node);
+    const sameSet = box.children.length === list.length && list.every(function (w, i) {
+      return box.children[i] && box.children[i].dataset.w === w.id;
     });
+    if (!sameSet) {
+      box.innerHTML = '';
+      list.forEach(function (w) { box.appendChild(buildWidget(w)); });
+      return;
+    }
+    list.forEach(function (w, i) {
+      const node = box.children[i];
+      if (!node || node.dataset.sig === sigOf(w)) return;
+      const kind = kindOf(w);
+      let patched = false;
+      if (kind === 'tasks') patched = patchTasks(w, node);
+      else if (kind === 'notes') patched = patchNotes(w, node);
+      if (patched) { node.dataset.sig = sigOf(w); return; }
+      const fresh = buildWidget(w);
+      box.replaceChild(fresh, node);
+    });
+  }
+
+  function patchNotes(w, node) {
+    const ta = node.querySelector('[data-notes]');
+    if (!ta) return false;
+    const text = (w.config || {}).text || '';
+    if (document.activeElement !== ta && ta.value !== text) ta.value = text;
+    return true;
+  }
+
+  /* tasks: update the existing rows in place — never re-create them */
+  function patchTasks(w, node) {
+    const ul = node.querySelector('[data-tasks]');
+    if (!ul) return false;
+    const items = (w.config && w.config.items) || [];
+    if (!items.length) {
+      if (!ul.querySelector('.w-empty')) {
+        ul.innerHTML = '<li class="w-empty">' + esc(T('مفيش مهام — أضف واحدة تحت')) + '</li>';
+      }
+      return true;
+    }
+    const empty = ul.querySelector('.w-empty');
+    if (empty) empty.remove();
+    let rows = Array.prototype.slice.call(ul.querySelectorAll('li[data-i]'));
+    while (rows.length > items.length) { rows.pop().remove(); }
+    while (rows.length < items.length) {
+      const i = rows.length;
+      const li = document.createElement('li');
+      li.dataset.i = i;
+      li.innerHTML = '<input type="checkbox"><span></span>';
+      ul.appendChild(li);
+      wireTaskRow(li, w, node);
+      rows.push(li);
+    }
+    items.forEach(function (it, i) {
+      const li = rows[i];
+      if (!li) return;
+      const done = !!it.done;
+      if (li.classList.contains('done') !== done) li.classList.toggle('done', done);
+      const cb = li.querySelector('input');
+      if (cb && cb.checked !== done) cb.checked = done;
+      const span = li.querySelector('span');
+      if (span && span.textContent !== (it.text || '')) span.textContent = it.text || '';
+    });
+    return true;
   }
 
   function head(w, title) {
@@ -320,27 +417,16 @@
     }
 
     if (kind === 'tasks') {
-      const save = function (items) {
-        DB.update('widgets', w.id, { config: Object.assign({}, w.config, { items: items }) });
-      };
-      node.querySelectorAll('[data-tasks] li input').forEach(function (cb) {
-        cb.onchange = function () {
-          const i = Number(cb.closest('li').dataset.i);
-          const items = (w.config.items || []).slice();
-          items[i].done = cb.checked;
-          save(items);
-          cb.closest('li').classList.toggle('done', cb.checked);
-        };
-      });
+      node.querySelectorAll('[data-tasks] li[data-i]').forEach(function (li) { wireTaskRow(li, w, node); });
       const add = function () {
         const inp = node.querySelector('[data-newtask]');
         const text = inp.value.trim();
         if (!text) return;
-        const items = (w.config.items || []).slice();
+        const fresh = freshWidget(w);
+        const items = ((fresh.config || {}).items || []).slice();
         items.push({ text: text, done: false });
-        save(items);
         inp.value = '';
-        U.render();
+        DB.update('widgets', w.id, { config: Object.assign({}, fresh.config, { items: items }) });
       };
       node.querySelector('[data-addtask]').onclick = add;
       node.querySelector('[data-newtask]').onkeydown = function (e) { if (e.key === 'Enter') add(); };

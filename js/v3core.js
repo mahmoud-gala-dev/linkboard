@@ -33,6 +33,7 @@
   LB3.$ = function (sel, root) { return (root || document).querySelector(sel); };
   LB3.$$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
   LB3.t = function (s) { return LB3.translate ? LB3.translate(s) : s; };
+  LB3.build = function () { var m = document.querySelector('meta[name="lb-build"]'); return m ? m.getAttribute('content') : ''; };
   LB3.sb = function () { return window.DB && DB.sb; };
   LB3.me = function () { return window.DB && DB.S.user ? DB.S.user.id : null; };
   LB3.isDemo = function () { return !!(window.DB && DB.S.demo); };
@@ -156,10 +157,14 @@
         '<button class="btn sm' + (LB3.lang === 'en' ? ' primary' : '') + '" data-lang="en">English</button></div></div>' +
         '<div class="lb3-row"><div><b>' + LB3.esc(LB3.t('تثبيت التطبيق')) + '</b><p class="hint">' + LB3.esc(LB3.t('ثبّت Linkboard كتطبيق على الموبايل أو الكمبيوتر.')) + '</p></div>' +
         '<button class="btn sm" id="lb3-install">' + LB3.esc(LB3.t('تثبيت')) + '</button></div>' +
-        '<div class="lb3-row"><div><b>' + LB3.esc(LB3.t('الحساب')) + '</b><p class="hint" dir="ltr">' + LB3.esc((DB.S.user && DB.S.user.email) || '') + '</p></div></div>';
+        '<div class="lb3-row"><div><b>' + LB3.esc(LB3.t('الحساب')) + '</b><p class="hint" dir="ltr">' + LB3.esc((DB.S.user && DB.S.user.email) || '') + '</p></div></div>' +
+        '<div class="lb3-row"><div><b>' + LB3.esc(LB3.t('نسخة التطبيق')) + '</b><p class="hint" dir="ltr">' + LB3.esc(LB3.build()) + '</p></div>' +
+        '<button class="btn sm" id="lb3-check-update">' + LB3.esc(LB3.t('فحص التحديثات')) + '</button></div>';
       box.querySelectorAll('[data-lang]').forEach(function (b) {
         b.onclick = function () { LB3.setLang(b.dataset.lang); };
       });
+      var upd = box.querySelector('#lb3-check-update');
+      if (upd) upd.onclick = function () { if (window.LB_UPDATE) { upd.textContent = LB3.t('بيفحص…'); window.LB_UPDATE.check(true); setTimeout(function () { upd.textContent = LB3.t('فحص التحديثات'); }, 1600); } };
       var inst = box.querySelector('#lb3-install');
       if (inst) inst.onclick = function () { if (window.LB3PWA && LB3PWA.install) LB3PWA.install(); else LB3.toast(LB3.t('التثبيت مش متاح في المتصفح ده')); };
     }
@@ -187,7 +192,7 @@
   var MODULES = ['i18n', 'docs', 'snapshots', 'social', 'ai', 'widgets3', 'drag', 'pwa', 'extras'];
 
   function loadOne(name) {
-    var url = 'js/' + name + '.js?v=11';
+    var url = 'js/' + name + '.js?v=12';
     return fetch(url, { method: 'HEAD' }).then(function (r) {
       if (!r.ok) return null;
       return new Promise(function (res) {

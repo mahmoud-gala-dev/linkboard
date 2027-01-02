@@ -374,7 +374,7 @@
         '<option value="read"' + (mode === 'read' ? ' selected' : '') + '>رابط قراءة فقط</option>' +
         '<option value="public"' + (mode === 'public' ? ' selected' : '') + '>عامة (قراءة + نسخ + تظهر في الصفحات العامة)</option>' +
         '</select></label>' +
-        '<label class="field" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="s-copy"' + (allow ? ' checked' : '') + '> السماح بنسخ الصفحة لمساحة المستخدم</label>' +
+        '<label class="field inline"><input type="checkbox" id="s-copy"' + (allow ? ' checked' : '') + '><span>السماح بنسخ الصفحة لمساحة المستخدم</span></label>' +
         '<label class="field"><span>كلمة سر للصفحة (اختياري)</span><input id="s-pass" type="password" autocomplete="new-password" placeholder="' + (existing && existing.pass_hash ? 'مقفولة — اكتب كلمة سر جديدة أو سيبها فاضية وتشيل القفل' : 'اتركها فاضية لو مش عايز قفل') + '"></label>' +
         '<div id="s-linkwrap"></div>' +
         '<p class="hint">رابط القراءة يفتح من غير تسجيل دخول. العامة بتسمح لأي حد داخل بـLinkboard ينسخ الصفحة عنده، وبتظهر في دليل الصفحات العامة.</p>' +
