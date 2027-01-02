@@ -1,0 +1,61 @@
+import { chromium } from 'playwright';
+import fs from 'node:fs';
+const out = process.argv[2] || '/workspace/shots/final';
+fs.mkdirSync(out, { recursive: true });
+const BASE = 'http://127.0.0.1:8099';
+const b = await chromium.launch({ channel: 'chrome' });
+const clk = (pg, sel) => pg.evaluate(s => { const el = document.querySelector(s); if (el) el.click(); }, sel);
+const errs = [];
+async function ctx(w, h, mobile) {
+  const c = await b.newContext({ viewport: { width: w, height: h }, isMobile: !!mobile, hasTouch: !!mobile, locale: 'ar-EG' });
+  const p = await c.newPage();
+  p.on('console', m => { if (m.type() === 'error') errs.push(p.url().slice(-30) + ' :: ' + m.text().slice(0, 90)); });
+  p.on('pageerror', e => errs.push('pageerror: ' + e.message));
+  return p;
+}
+async function seed(p) {
+  await p.evaluate(async () => {
+    const pg = DB.S.pageId;
+    for (const k of ['dev-code', 'dev-json', 'acct']) await DB.insert('widgets', { page_id: pg, type: 'embed', config: { kind: k, rows: k === 'acct' ? [{ id: 'r1', name: 'Hostinger', type: 'host', url: 'https://hpanel.hostinger.com', user: 'mahmoud', renew: '2027-01-20', cost: '2400 EGP', status: 'on', tag: 'شغل', note: 'استضافة الموقع الأساسي', pwdRef: 'Bitwarden — Hostinger' }, { id: 'r2', name: 'namecheap.com', type: 'domain', url: 'https://ap.www.namecheap.com', user: 'mg', renew: '2026-12-30', cost: '18 USD', status: 'expired', tag: 'دومين' }] : undefined }, position: 90 });
+    UI.render();
+  });
+  await p.waitForTimeout(900);
+}
+const d = await ctx(1440, 950, false);
+await d.goto(BASE + '/index.html?demo=1', { waitUntil: 'networkidle' }); await d.waitForTimeout(900);
+await seed(d);
+await d.screenshot({ path: out + '/01-home-1440.png', fullPage: true });
+await d.evaluate(()=>document.querySelector('[data-view="list"]').click()); await d.waitForTimeout(500); await d.screenshot({ path: out + '/02-list-1440.png', fullPage: true });
+await d.evaluate(()=>document.querySelector('[data-view="grid"]').click()); await d.waitForTimeout(300);
+await d.keyboard.press('Control+k'); await d.waitForTimeout(500); await d.screenshot({ path: out + '/03-palette-1440.png' }); await d.evaluate(()=>{ if(window.UI&&UI.closeModal) UI.closeModal(); document.querySelectorAll('.modal,.bg-gallery,.lb-il-modal').forEach(m=>m.classList.add('hidden')); });
+await clk(d, '#link-add'); await d.waitForTimeout(500); await d.screenshot({ path: out + '/04-new-link-1440.png' }); await d.evaluate(()=>{ if(window.UI&&UI.closeModal) UI.closeModal(); document.querySelectorAll('.modal,.bg-gallery,.lb-il-modal').forEach(m=>m.classList.add('hidden')); });
+await d.waitForTimeout(300);
+await clk(d, '#share-btn'); await d.waitForTimeout(600); await d.screenshot({ path: out + '/05-share-1440.png' }); await d.evaluate(()=>{ if(window.UI&&UI.closeModal) UI.closeModal(); document.querySelectorAll('.modal,.bg-gallery,.lb-il-modal').forEach(m=>m.classList.add('hidden')); });
+await clk(d, '#bg-btn'); await d.waitForTimeout(700); await d.screenshot({ path: out + '/06-backgrounds-1440.png' }); await d.evaluate(()=>{ if(window.UI&&UI.closeModal) UI.closeModal(); document.querySelectorAll('.modal,.bg-gallery,.lb-il-modal').forEach(m=>m.classList.add('hidden')); });
+await clk(d, '#link-add'); await d.waitForTimeout(400); await clk(d, '#f-icon-btn'); await d.waitForTimeout(1800); await d.screenshot({ path: out + '/07-icons-1440.png' }); await d.evaluate(()=>{ if(window.UI&&UI.closeModal) UI.closeModal(); document.querySelectorAll('.modal,.bg-gallery,.lb-il-modal').forEach(m=>m.classList.add('hidden')); }); await d.evaluate(()=>{ if(window.UI&&UI.closeModal) UI.closeModal(); document.querySelectorAll('.modal,.bg-gallery,.lb-il-modal').forEach(m=>m.classList.add('hidden')); });
+await d.waitForTimeout(300);
+await d.evaluate(()=>document.querySelector('#widgets').scrollIntoView({block:'start'})); await d.waitForTimeout(500);
+await d.screenshot({ path: out + '/08-widgets-1440.png' });
+await d.evaluate(()=>window.scrollTo(0,0));
+await d.evaluate(()=>document.querySelector('.side-btn[data-route="stats"]').click()); await d.waitForTimeout(800); await d.screenshot({ path: out + '/09-stats-1440.png', fullPage: true });
+await d.evaluate(()=>document.querySelector('.side-btn[data-route="discover"]').click()); await d.waitForTimeout(700); await d.screenshot({ path: out + '/10-public-1440.png', fullPage: true });
+await d.evaluate(()=>document.querySelector('.pages [data-page]').click()); await d.waitForTimeout(400);
+await d.fill('#search','جيت'); await d.waitForTimeout(700); await d.screenshot({ path: out + '/11-search-1440.png' });
+await d.fill('#search',''); await d.waitForTimeout(300);
+await d.evaluate(()=>document.querySelector('#theme-btn').click()); await d.waitForTimeout(700); await d.screenshot({ path: out + '/12-dark-1440.png', fullPage: true });
+await d.evaluate(()=>document.querySelector('#theme-btn').click()); await d.waitForTimeout(400);
+const login = await ctx(1440, 950, false);
+await login.goto(BASE + '/index.html', { waitUntil: 'networkidle' }); await login.waitForTimeout(1200);
+await login.screenshot({ path: out + '/13-login-1440.png' });
+const m = await ctx(390, 844, true);
+await m.goto(BASE + '/index.html?demo=1', { waitUntil: 'networkidle' }); await m.waitForTimeout(900);
+await seed(m);
+await m.screenshot({ path: out + '/20-home-390.png', fullPage: true });
+await clk(m, '#mb-add'); await m.waitForTimeout(600); await m.screenshot({ path: out + '/21-new-link-390.png' }); await m.keyboard.press('Escape');
+await clk(m, '#mb-menu'); await m.waitForTimeout(600); await m.screenshot({ path: out + '/22-drawer-390.png' }); await m.keyboard.press('Escape');
+await m.evaluate(()=>document.querySelector('#widgets').scrollIntoView({block:'start'})); await m.waitForTimeout(500);
+await m.screenshot({ path: out + '/23-widgets-390.png' });
+await b.close();
+fs.writeFileSync(out + '/console.json', JSON.stringify(errs, null, 1));
+console.log('shots:', fs.readdirSync(out).length, 'console errors:', errs.length);
+console.log(errs.slice(0, 8).join('\n'));
