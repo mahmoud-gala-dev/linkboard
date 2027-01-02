@@ -174,6 +174,7 @@
         '<div class="w-addtask"><input data-newtask placeholder="مهمة جديدة"><button class="btn sm" data-addtask>' + I('plus', 'sm') + '</button></div>';
     }
     if (kind === 'rss') return head(w, c.title || 'آخر الأخبار') + '<div data-rss><div class="w-empty">بيحمّل…</div></div>';
+    if (window.DEVTOOLS && window.DEVTOOLS.has(kind)) return window.DEVTOOLS.inner(w);
     return head(w, 'ودجة');
   }
 
@@ -181,6 +182,7 @@
   function wire(w, node) {
     const kind = kindOf(w);
     const c = w.config || {};
+    if (window.DEVTOOLS && window.DEVTOOLS.has(kind)) { window.DEVTOOLS.wire(w, node); return; }
     const edit = node.querySelector('[data-edit]');
     if (edit) edit.onclick = function () { widgetDialog(w); };
 
@@ -484,7 +486,7 @@
     ['search', 'بحث سريع'], ['embed', 'تضمين صفحة/فيديو'], ['gallery', 'معرض صور'],
     ['currency', 'محوّل عملات'], ['weather', 'الطقس'], ['notes', 'ملاحظات'],
     ['tasks', 'مهام'], ['rss', 'RSS']
-  ];
+  ].concat(window.DEVTOOLS ? window.DEVTOOLS.list() : []);
 
   function widgetDialog(w) {
     const isEdit = !!w;

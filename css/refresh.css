@@ -155,12 +155,7 @@ html[data-theme="dark"]{
 }
 
 /* ---------- 9. Sidebar section labels ---------- */
-#side-tags:not(:empty){position:relative;padding-top:22px}
-#side-tags:not(:empty)::before{
-  content:"الوسوم";position:absolute;top:8px;inset-inline-start:4px;
-  font-size:10.5px;letter-spacing:.6px;text-transform:uppercase;
-  color:var(--muted);font-weight:700;
-}
+
 .polish-more{width:34px;height:34px;padding:0;display:grid;place-items:center}
 
 /* hidden buttons must stay hidden (module CSS sets display on .btn) */

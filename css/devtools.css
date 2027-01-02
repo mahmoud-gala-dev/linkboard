@@ -1,0 +1,71 @@
+/* Linkboard — developer widgets */
+.widget.wide{grid-column:span 2}
+@media (max-width:760px){.widget.wide{grid-column:span 1}}
+.dv{display:flex;flex-direction:column;gap:8px;font-size:12.5px}
+.dv-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.dv-btn{height:28px;padding:0 10px;border:1px solid var(--line);background:var(--surface);color:var(--text-2);border-radius:8px;font:inherit;font-size:11.5px;font-weight:600;cursor:pointer;transition:all var(--t-fast) var(--ease)}
+.dv-btn:hover{background:var(--surface-2);color:var(--text);border-color:var(--line-strong)}
+.dv-btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.dv-btn.primary:hover{background:var(--accent-hover);color:#fff}
+.dv-btn.xs{height:22px;padding:0 7px;font-size:10.5px}
+.dv-btn.ok{background:var(--success-soft);border-color:var(--success);color:var(--success)}
+.dv-sel,.dv-in{height:28px;border:1px solid var(--line);background:var(--surface-2);border-radius:8px;padding:0 8px;font:inherit;font-size:11.5px;color:var(--text);min-width:0}
+.dv-in{flex:1}
+.dv-in.tiny{flex:0 0 64px}
+.dv-sel:focus,.dv-in:focus{outline:none;border-color:var(--accent-line);box-shadow:0 0 0 3px var(--accent-soft)}
+.dv-stack{display:flex;flex-direction:column;gap:7px}
+.dv-ta{width:100%;min-height:96px;max-height:340px;resize:vertical;border:1px solid var(--line);border-radius:9px;background:var(--surface-2);color:var(--text);padding:8px 10px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;line-height:1.7}
+.dv-ta.sm{min-height:64px}
+.dv-ta:focus{outline:none;border-color:var(--accent-line);box-shadow:0 0 0 3px var(--accent-soft);background:var(--surface)}
+.dv-hint{font-size:10.5px;color:var(--muted)}
+.dv-out{font-size:11.5px;color:var(--text-2);display:flex;flex-direction:column;gap:4px}
+.dv-out.mono{font-family:ui-monospace,Menlo,monospace;word-break:break-all}
+.dv-line{display:flex;align-items:center;gap:8px;padding:3px 0;border-bottom:1px dashed var(--line);min-width:0}
+.dv-line:last-child{border-bottom:0}
+.dv-line span{color:var(--muted);font-size:10.5px;flex:0 0 auto;min-width:52px}
+.dv-line code{font-family:ui-monospace,Menlo,monospace;font-size:11px;word-break:break-all;flex:1;min-width:0}
+.dv-line code.g{color:var(--success)}.dv-line code.r{color:var(--danger)}
+.dv-count{font-size:11px;font-weight:700;color:var(--accent)}
+.dv-msg{font-size:11px;padding:5px 8px;border-radius:7px}
+.dv-msg.ok{background:var(--success-soft);color:var(--success)}
+.dv-msg.bad{background:var(--danger-soft);color:var(--danger)}
+.dv-matches{margin:0;padding-inline-start:16px;display:flex;flex-direction:column;gap:3px;max-height:150px;overflow:auto}
+.dv-matches code{font-family:ui-monospace,Menlo,monospace;font-size:10.5px}
+.dv-mark{white-space:pre-wrap;word-break:break-word;font-size:11.5px;line-height:1.7;max-height:180px;overflow:auto;background:var(--surface-2);border-radius:8px;padding:7px 9px}
+.dv-mark mark{background:var(--accent-soft);color:var(--accent);border-radius:3px;padding:0 1px}
+.dv-block{background:var(--surface-2);border-radius:8px;padding:6px 9px}
+.dv-block pre{margin:2px 0 0;font-size:10.5px;line-height:1.6;overflow:auto;max-height:160px;font-family:ui-monospace,Menlo,monospace}
+.dv-split{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.dv-split.only-out{grid-template-columns:0 1fr}
+.dv-split.only-out .dv-ta{display:none}
+@media (max-width:640px){.dv-split{grid-template-columns:1fr}}
+.dv-out.dv-md-out,.dv-split .dv-out{background:var(--surface-2);border-radius:9px;padding:8px 11px;max-height:300px;overflow:auto;line-height:1.75}
+.dv-split .dv-out h1,.dv-split .dv-out h2,.dv-split .dv-out h3{margin:6px 0;font-family:var(--font-display)}
+.dv-split .dv-out p{margin:4px 0}
+.dv-split .dv-out ul{margin:4px 0;padding-inline-start:18px}
+.dv-split .dv-out code{background:var(--surface-3);padding:1px 4px;border-radius:4px;font-size:11px}
+.dv-split .dv-out pre.dv-codeblock{background:var(--surface-3);padding:8px;border-radius:8px;overflow:auto;font-size:11px}
+.dv-edit{position:relative;display:flex;min-height:150px;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--surface-2)}
+.dv-edit:focus-within{border-color:var(--accent-line);box-shadow:0 0 0 3px var(--accent-soft)}
+.dv-hl{margin:0;padding:8px 10px;font-family:ui-monospace,Menlo,monospace;font-size:11.5px;line-height:1.7;white-space:pre;overflow:auto;flex:1;color:var(--text-2);pointer-events:none}
+.dv-edit .dv-ta{position:absolute;inset:0;border:0;background:transparent;color:transparent;caret-color:var(--accent);resize:none;max-height:none;height:100%;box-shadow:none}
+.dv-hl i{font-style:normal}
+.dv-hl i.c{color:#7f8c99}.dv-hl i.s{color:#0f9d58}.dv-hl i.n{color:#b4530a}.dv-hl i.k{color:#7c3aed;font-weight:600}.dv-hl i.t{color:#0b7285}
+html[data-theme="dark"] .dv-hl i.c{color:#6b7785}
+html[data-theme="dark"] .dv-hl i.s{color:#7ee2b8}
+html[data-theme="dark"] .dv-hl i.n{color:#f0b37e}
+html[data-theme="dark"] .dv-hl i.k{color:#c4a7ff}
+html[data-theme="dark"] .dv-hl i.t{color:#7dd3e0}
+.dv-preview{border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.dv-prev-head{display:flex;align-items:center;justify-content:space-between;padding:5px 9px;background:var(--surface-2);font-size:10.5px;color:var(--muted)}
+.dv-preview iframe{width:100%;height:220px;border:0;background:#fff}
+.dv-color{width:38px;height:28px;padding:0;border:1px solid var(--line);border-radius:7px;background:var(--surface-2)}
+.dv-swatches{display:flex;gap:6px}
+.dv-swatches span{flex:1;height:34px;border-radius:7px;display:grid;place-items:center;font-size:10.5px;border:1px solid var(--line)}
+.dv-resp{background:var(--surface-2);border-radius:8px;padding:8px;margin:0;font-size:10.5px;line-height:1.6;max-height:220px;overflow:auto;font-family:ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-word}
+.dl{padding:1px 6px;border-radius:4px;font-family:ui-monospace,Menlo,monospace;font-size:10.5px;white-space:pre-wrap}
+.dl.add{background:var(--success-soft);color:var(--success)}
+.dl.del{background:var(--danger-soft);color:var(--danger)}
+.dl.same{color:var(--muted)}
+.dv-hl{direction:ltr;text-align:left}
+.dv-edit .dv-ta{direction:ltr;text-align:left}
