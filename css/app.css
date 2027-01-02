@@ -652,7 +652,7 @@ html[data-theme="dark"] .auth-aside{background:linear-gradient(150deg,#0C3B36 0%
   .sidebar.collapsed .user-row{padding:8px}
   .main{padding-bottom:70px}
   .topbar{height:58px;gap:6px;padding:0 12px}
-  .topbar .divider,.topbar #share-btn,.topbar #bg-btn{display:none}
+  .topbar .divider,.topbar #share-btn{display:none}
   .search{height:36px;max-width:none}
   .search kbd{display:none}
   .topbar .btn.primary{width:36px;height:36px;padding:0;justify-content:center;overflow:hidden;font-size:0;gap:0}

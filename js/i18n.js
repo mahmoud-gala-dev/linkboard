@@ -513,7 +513,46 @@
     "يوم": "day",
     "يومي": "Daily",
     "عام": "General",
-    "النهارده": "Today"
+    "النهارده": "Today",
+
+    /* Page background dialog (all tabs) */
+    "تدرجات": "Gradients",
+    "أنماط": "Patterns",
+    "صورة / CSS": "Image / CSS",
+    "شدة التعتيم": "Overlay",
+    "ضبابية": "Blur",
+    "اتجاه": "Angle",
+    "حجم النمط": "Pattern size",
+    "إرجاع للافتراضي": "Reset to default",
+    "بدون": "None",
+    "لون النمط": "Pattern color",
+    "بيتطبق فوق لون الصفحة": "Applied over the page color",
+    "رابط صورة": "Image URL",
+    "استخدم الصورة": "Use image",
+    "مسح": "Clear",
+    "أو CSS مخصص": "Or custom CSS",
+    "تدرج مخصص": "Custom gradient",
+    "CSS مخصص": "Custom CSS",
+    "اكتب رابط صحيح": "Enter a valid URL",
+    "الصورة بتتحمّل lazy وبتتخزن كرابط — لو الرابط وقع الصفحة بترجع للخلفية العادية.": "The image loads lazily and is stored as a link — if it breaks, the page falls back to the normal background.",
+
+    /* ready-made photos tab (Page background) */
+    "صور جاهزة · Photos": "Photos",
+    "الكل · All": "All",
+    "طبيعة · Nature": "Nature",
+    "مينيمال · Minimal": "Minimal",
+    "تقنية وكود · Tech & code": "Tech & code",
+    "مجرد · Abstract": "Abstract",
+    "داكنة · Dark": "Dark",
+    "ألوان · Colors": "Colors",
+    "ابحث في الصور… · Search photos": "Search photos…",
+    "بحث في الصور · Search photos": "Search photos",
+    "دوس على أي صورة تتطبّق على الصفحة على طول، وبعدين «حفظ».": "Click a photo to apply it right away, then press Save.",
+    "معاينة حية — دوس «حفظ» تحتفظ بيها": "Live preview — press Save to keep it",
+    "مواقع صور · Wallpaper sites": "Wallpaper sites",
+    "بتفتح في تاب جديد · opens in a new tab": "opens in a new tab",
+    "المصدر: Unsplash — مجاني وبدون مفاتيح API.": "Source: Unsplash, free and with no API keys.",
+    "مفيش صورة بالبحث ده · No photos match that search": "No photos match that search"
   };
 
   /* composed strings (counts, joiners) */
