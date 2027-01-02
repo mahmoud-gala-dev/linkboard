@@ -130,6 +130,7 @@
       '<div class="form-grid">' +
       '<label class="field"><span>الرابط</span><div class="share-link"><input id="f-url" dir="ltr" placeholder="https://…" value="' + esc(cur.url || '') + '"><button class="btn" type="button" id="f-paste" title="لصق من الحافظة">لصق</button></div></label>' +
       '<label class="field"><span>العنوان</span><input id="f-title" placeholder="اسم الرابط" value="' + esc(cur.title || '') + '"></label>' +
+      '<details class="adv"><summary>خيارات إضافية — وصف، أيقونة، مجموعة، وسوم</summary>' +
       '<label class="field"><span>وصف (اختياري)</span><textarea id="f-desc" rows="2">' + esc(cur.description || '') + '</textarea></label>' +
       '<div class="row2">' +
       '<label class="field"><span>الأيقونة</span><div class="icon-pick"><button type="button" class="btn" id="f-icon-btn"><span class="icon-pick-prev" id="f-icon-prev"></span><span>اختر أيقونة</span></button><input type="hidden" id="f-icon" value="' + esc(cur.icon || '') + '"></div></label>' +
@@ -137,6 +138,7 @@
       groups.map(function (g) { return '<option value="' + g.id + '"' + (g.id === curGroup ? ' selected' : '') + '>' + esc(g.name) + '</option>'; }).join('') +
       '</select></label></div>' +
       '<label class="field"><span>وسوم (فاصلة بينهم)</span><input id="f-tags" placeholder="عمل, تعلم" value="' + esc((isEdit ? DB.tagsOfLink(link.id).map(function (t) { return t.name; }).join(', ') : '')) + '"></label>' +
+      '</details>' +
       '</div>';
     U.modal({
       icon: 'link',
@@ -173,6 +175,12 @@
         $('#f-icon-btn', card).onclick = function () {
           window.ICONLIB.open({ value: iconInput.value, onPick: function (v) { iconInput.value = v; paintIcon(); } });
         };
+        if (isEdit) { const d = card.querySelector('.adv'); if (d) d.open = true; }
+        [url, title].forEach(function (el) {
+          el.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') { e.preventDefault(); const b = card.querySelector('.modal-actions .btn.primary'); if (b) b.click(); }
+          });
+        });
         setTimeout(function () { url.focus(); }, 40);
         if (!isEdit && !url.value) {
           try {
