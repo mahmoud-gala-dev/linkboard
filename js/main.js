@@ -63,6 +63,24 @@
     }).catch(function () {});
   }
 
+  /* ---------------- build check: never stay on a stale cached page ---------------- */
+  function checkBuild() {
+    var meta = document.querySelector('meta[name="lb-build"]');
+    var local = meta ? meta.getAttribute('content') : '';
+    if (!local || !window.fetch) return;
+    fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        var remote = j && j.build;
+        if (!remote || remote === local) return;
+        var u = new URL(location.href);
+        if (u.searchParams.get('b') === remote) return; /* already on the fresh copy */
+        u.searchParams.set('b', remote);
+        location.replace(u.toString());
+      })
+      .catch(function () {});
+  }
+
   function startApp() {
     $('#auth').classList.add('hidden');
     $('#shell').classList.remove('hidden');
@@ -264,6 +282,13 @@
       }
     });
   }
+
+  try {
+    checkBuild();
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') checkBuild();
+    });
+  } catch (e) {}
 
   /* ---------------- background picker ---------------- */
   function backgroundDialog() {
