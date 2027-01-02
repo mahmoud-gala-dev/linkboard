@@ -187,7 +187,7 @@
   var MODULES = ['i18n', 'docs', 'snapshots', 'social', 'ai', 'widgets3', 'drag', 'pwa', 'extras'];
 
   function loadOne(name) {
-    var url = 'js/' + name + '.js?v=10';
+    var url = 'js/' + name + '.js?v=11';
     return fetch(url, { method: 'HEAD' }).then(function (r) {
       if (!r.ok) return null;
       return new Promise(function (res) {
