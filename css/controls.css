@@ -1,0 +1,229 @@
+/* ==========================================================================
+   Linkboard — form controls (v1)
+   One control layer for every input, select, textarea, checkbox and radio in
+   the app. Geometry, radii, borders and motion come from Open Props
+   (vendor/open-props.min.css); colour comes from the theme tokens in app.css,
+   so light/dark and RTL stay in sync with the rest of the shell.
+
+   Rules of the layer:
+   - one control height, one radius, one focus ring, one hover/disabled state;
+   - the checkbox box is a fixed 16px square that never changes size, so
+     ticking it cannot move the row it lives in;
+   - nothing here changes an element's display role, so existing JS
+     (ids, .value, onchange/oninput) keeps working untouched.
+   ========================================================================== */
+
+/* ---------- 1. control tokens ---------- */
+:root{
+  --ctl-h:40px;                       /* desktop field height */
+  --ctl-h-sm:32px;                    /* compact fields (widgets, toolbars) */
+  --ctl-pad-x:12px;
+  --ctl-r:10px;
+  --ctl-r-sm:8px;
+  --ctl-fs:var(--fs-14);
+  --ctl-fs-sm:var(--fs-12);
+  --ctl-box:16px;                     /* checkbox / radio box */
+  --ctl-bg:var(--surface-2);
+  --ctl-bg-focus:var(--surface);
+  --ctl-bd:var(--line);
+  --ctl-bd-hover:var(--line-strong);
+  --ctl-ring:var(--accent-soft);
+  --ctl-bd-check:color-mix(in srgb, var(--text) 30%, transparent);
+  --ctl-check-ink:#fff;               /* check mark on the accent fill */
+  --ctl-chevron:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2368737E' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --ctl-check:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.6 8.4l3 3 5.8-6.4'/%3E%3C/svg%3E");
+}
+html[data-theme="dark"]{
+  --ctl-check-ink:#04211E;
+  --ctl-chevron:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238996A3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --ctl-check:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke='%2304211E' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.6 8.4l3 3 5.8-6.4'/%3E%3C/svg%3E");
+}
+
+/* ---------- 2. field label ---------- */
+.field{display:grid;gap:6px;font-size:var(--fs-12);color:var(--muted);font-weight:600}
+.field > span{display:flex;align-items:center;gap:6px;line-height:1.4;color:var(--muted)}
+.field > span .hint{font-weight:400}
+.field.inline{display:flex;align-items:center;justify-content:flex-start;gap:8px;color:var(--text-2);font-weight:500;font-size:var(--fs-13);line-height:1.5}
+.field.inline > input[type="checkbox"]{margin:0}
+
+/* ---------- 3. text fields, selects, textareas ---------- */
+.field input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]),
+.field select,
+.field textarea{
+  width:100%;
+  min-height:var(--ctl-h);
+  padding:9px var(--ctl-pad-x);
+  border:var(--border-size-1) solid var(--ctl-bd);
+  border-radius:var(--ctl-r);
+  background-color:var(--ctl-bg);
+  color:var(--text);
+  font-family:var(--font-body);
+  font-size:var(--ctl-fs);
+  font-weight:400;
+  line-height:1.4;
+  box-shadow:inset 0 1px 1px hsl(var(--shadow-color)/4%);
+  transition:border-color var(--t-fast) var(--ease-2),background-color var(--t-fast) var(--ease-2),box-shadow var(--t-fast) var(--ease-2);
+}
+.field input:not([type="date"]):not([type="color"]):not([type="file"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]),
+.field textarea{-webkit-appearance:none;appearance:none}
+.field input::placeholder,
+.field textarea::placeholder{color:var(--muted);opacity:.7}
+.field input:hover,
+.field select:hover,
+.field textarea:hover{border-color:var(--ctl-bd-hover)}
+.field input:focus,
+.field select:focus,
+.field textarea:focus{
+  outline:none;
+  border-color:var(--accent);
+  background-color:var(--ctl-bg-focus);
+  box-shadow:0 0 0 3px var(--ctl-ring);
+}
+.field input:disabled,
+.field select:disabled,
+.field textarea:disabled{opacity:.6;cursor:not-allowed;background-color:var(--surface-3)}
+.field input[readonly]{background-color:var(--surface-3);color:var(--text-2)}
+.field input[aria-invalid="true"],
+.field select[aria-invalid="true"],
+.field textarea[aria-invalid="true"]{border-color:var(--danger);box-shadow:0 0 0 3px var(--danger-soft)}
+.field textarea{min-height:76px;padding-block:10px;line-height:1.6;resize:vertical}
+
+/* select: native arrow off, one chevron that flips with the direction */
+.field select{
+  -webkit-appearance:none;appearance:none;
+  padding-inline-end:calc(var(--ctl-pad-x) + 22px);
+  background-image:var(--ctl-chevron);
+  background-repeat:no-repeat;
+  background-position:left var(--ctl-pad-x) center;
+  cursor:pointer;
+}
+html[dir="ltr"] .field select{background-position:right var(--ctl-pad-x) center}
+.field select::-ms-expand{display:none}
+
+/* date keeps the native picker button, but sits in the same box */
+.field input[type="date"]{padding-inline-end:var(--ctl-pad-x)}
+.field input[type="date"]::-webkit-calendar-picker-indicator{opacity:.55;cursor:pointer}
+.field input[type="date"]::-webkit-calendar-picker-indicator:hover{opacity:.9}
+
+/* file input: keep the native button, align the text */
+.field input[type="file"]{padding:7px var(--ctl-pad-x);font-size:var(--fs-13);color:var(--text-2);cursor:pointer}
+.field input[type="file"]::file-selector-button{
+  font:inherit;font-size:var(--fs-12);font-weight:600;color:var(--text-2);
+  background:var(--surface-3);border:var(--border-size-1) solid var(--ctl-bd);
+  border-radius:var(--ctl-r-sm);padding:6px 10px;margin-inline-end:10px;cursor:pointer;
+}
+.field input[type="file"]::file-selector-button:hover{border-color:var(--ctl-bd-hover);color:var(--text)}
+
+/* ---------- 4. checkbox ---------- */
+input[type="checkbox"]{
+  -webkit-appearance:none;appearance:none;
+  width:var(--ctl-box);height:var(--ctl-box);
+  min-width:var(--ctl-box);
+  flex:0 0 var(--ctl-box);
+  margin:0;
+  border:1.5px solid var(--ctl-bd-check);
+  border-radius:var(--radius-2);
+  background-color:var(--surface);
+  background-image:var(--ctl-check);
+  background-repeat:no-repeat;
+  background-position:center;
+  background-size:11px 11px;
+  cursor:pointer;
+  vertical-align:middle;
+  transition:background-color var(--t-fast) var(--ease-2),border-color var(--t-fast) var(--ease-2),box-shadow var(--t-fast) var(--ease-2);
+}
+input[type="checkbox"]:hover{border-color:var(--accent)}
+input[type="checkbox"]:checked{background-color:var(--accent);border-color:var(--accent)}
+input[type="checkbox"]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="checkbox"]:disabled{opacity:.5;cursor:not-allowed}
+
+/* ---------- 5. radio ---------- */
+input[type="radio"]{
+  -webkit-appearance:none;appearance:none;
+  width:var(--ctl-box);height:var(--ctl-box);
+  min-width:var(--ctl-box);
+  flex:0 0 var(--ctl-box);
+  margin:0;
+  border:1.5px solid var(--ctl-bd-check);
+  border-radius:50%;
+  background-color:var(--surface);
+  cursor:pointer;
+  vertical-align:middle;
+  transition:border-color var(--t-fast) var(--ease-2),background-color var(--t-fast) var(--ease-2);
+}
+input[type="radio"]:hover{border-color:var(--accent)}
+input[type="radio"]:checked{
+  border-color:var(--accent);
+  background-image:radial-gradient(circle at center,var(--accent) 0 4px,transparent 4.5px);
+}
+input[type="radio"]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="radio"]:disabled{opacity:.5;cursor:not-allowed}
+
+/* ---------- 6. compact fields (widgets, toolbars, filters) ---------- */
+.widget .w-addtask input,
+.widget .wsearch input,
+.widget .wsearch select,
+.ac-search,
+.ac-sel,
+.ac-pass{
+  min-height:var(--ctl-h-sm);
+  height:var(--ctl-h-sm);
+  padding:0 10px;
+  border:var(--border-size-1) solid var(--ctl-bd);
+  border-radius:var(--ctl-r-sm);
+  background-color:var(--ctl-bg);
+  color:var(--text);
+  font-family:var(--font-body);
+  font-size:var(--ctl-fs-sm);
+  transition:border-color var(--t-fast) var(--ease-2),box-shadow var(--t-fast) var(--ease-2),background-color var(--t-fast) var(--ease-2);
+}
+.widget .w-addtask input:focus,
+.widget .wsearch input:focus,
+.widget .wsearch select:focus,
+.ac-search:focus,
+.ac-sel:focus,
+.ac-pass:focus{
+  outline:none;
+  border-color:var(--accent);
+  background-color:var(--ctl-bg-focus);
+  box-shadow:0 0 0 3px var(--ctl-ring);
+}
+.widget .wsearch select,
+.ac-sel{
+  -webkit-appearance:none;appearance:none;
+  padding-inline-end:26px;
+  background-image:var(--ctl-chevron);
+  background-repeat:no-repeat;
+  background-position:left 6px center;
+  cursor:pointer;
+}
+html[dir="ltr"] .widget .wsearch select,
+html[dir="ltr"] .ac-sel{background-position:right 6px center}
+
+/* ---------- 7. update bar (stale-cache notice) ---------- */
+.lb-update{
+  position:fixed;inset-inline:auto;bottom:18px;left:50%;transform:translateX(-50%) translateY(8px);
+  display:flex;align-items:center;gap:10px;
+  padding:8px 10px 8px 14px;
+  border:var(--border-size-1) solid var(--accent-line);
+  border-radius:var(--r-full);
+  background:var(--surface);
+  color:var(--text-2);
+  font-size:var(--fs-13);font-weight:600;
+  box-shadow:var(--shadow-lg);
+  z-index:90;
+  opacity:0;pointer-events:none;
+  transition:opacity var(--t) var(--ease-2),transform var(--t) var(--ease-2);
+}
+.lb-update.on{opacity:1;pointer-events:auto;transform:translateX(-50%) translateY(0)}
+.lb-update .lb-update-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:0 0 8px;box-shadow:0 0 0 4px var(--accent-soft)}
+.lb-update .btn{height:28px;font-size:var(--fs-12);border-radius:var(--r-full)}
+.lb-update .icon-btn{width:26px;height:26px;border-radius:50%}
+@media (max-width:640px){
+  .lb-update{left:12px;right:12px;transform:translateY(8px);border-radius:var(--r-lg);justify-content:center;text-align:center}
+  .lb-update.on{transform:translateY(0)}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .lb-update,.field input,.field select,.field textarea,input[type="checkbox"],input[type="radio"]{transition:none}
+}

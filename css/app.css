@@ -159,22 +159,7 @@ img{display:block;max-width:100%}
 .icon-btn.sm{width:28px;height:28px}
 .icon-btn.sm .ic{width:15px;height:15px}
 
-.field{display:grid;gap:6px;font-size:var(--fs-12);color:var(--muted);font-weight:600}
-.field > span{display:flex;align-items:center;gap:6px}
-.field input,.field select,.field textarea{
-  width:100%;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r);
-  padding:10px 12px;color:var(--text);font-size:var(--fs-14);font-weight:400;
-  transition:border-color var(--t-fast) var(--ease),background var(--t-fast) var(--ease),box-shadow var(--t-fast) var(--ease);
-}
-.field input::placeholder,.field textarea::placeholder{color:var(--muted);opacity:.75}
-.field input:hover,.field select:hover,.field textarea:hover{border-color:var(--line-strong)}
-.field input:focus,.field select:focus,.field textarea:focus{
-  outline:none;border-color:var(--accent);background:var(--surface);
-  box-shadow:0 0 0 3px var(--accent-soft);
-}
-.field textarea{resize:vertical;min-height:64px;line-height:1.6}
-.field.inline{grid-auto-flow:column;align-items:center;justify-content:start;gap:8px;color:var(--text-2);font-weight:500}
-.field.inline input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent);padding:0}
+/* form controls live in css/controls.css (one control layer, tokens from Open Props) */
 
 .pill{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:var(--r-full);background:var(--accent);color:var(--on-accent);font-size:var(--fs-11);font-weight:700;font-family:var(--font-body)}
 .hint{font-size:var(--fs-12);color:var(--muted);line-height:1.8}
@@ -403,10 +388,11 @@ html[data-theme="dark"] .auth-aside{background:linear-gradient(150deg,#0C3B36 0%
 .widget .small{font-size:var(--fs-12);color:var(--muted);line-height:1.6}
 .widget textarea{background:transparent;border:0;resize:vertical;min-height:72px;width:100%;outline:none;font-size:var(--fs-13);line-height:1.8;color:var(--text-2);padding:0}
 .widget textarea:focus{outline:none}
-.widget ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-.widget li{display:flex;gap:8px;align-items:flex-start;font-size:var(--fs-13);color:var(--text-2);line-height:1.5}
-.widget li input[type=checkbox]{width:15px;height:15px;margin-top:3px;accent-color:var(--accent);flex:0 0 auto}
-.widget li.done span{text-decoration:line-through;color:var(--muted)}
+.widget ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.widget li{display:flex;gap:8px;align-items:center;min-height:26px;font-size:var(--fs-13);color:var(--text-2);line-height:1.5}
+.widget li > span{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.widget li input[type=checkbox]{width:16px;height:16px;margin:0;flex:0 0 16px}
+.widget li.done span{text-decoration:line-through;text-decoration-thickness:1px;color:var(--muted)}
 .widget .rss-item{display:block;font-size:var(--fs-12);color:var(--text-2);padding:7px 0;border-bottom:1px solid var(--line);line-height:1.5;transition:color var(--t-fast) var(--ease)}
 .widget .rss-item:first-child{padding-top:2px}
 .widget .rss-item:last-child{border-bottom:0;padding-bottom:0}
